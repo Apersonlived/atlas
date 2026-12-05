@@ -1,0 +1,423 @@
+# AGENTS.md — ATLAS Engineering Instructions
+
+**Status:** Permanent instructions for AI coding agents working on ATLAS.  
+**Product source of truth:** `requirements.md` (ATLAS SRS, v1.0 Initial Draft).  
+**Engineering conventions:** This file.  
+**Conflict rule:** If this file and `requirements.md` disagree, `requirements.md` wins. Stop and ask rather than guessing.
+
+> Read this file and `requirements.md` before making any change.  
+> `ROADMAP.md` holds the milestone roadmap; it does not override the SRS.  
+> The retired `implementation_plan.md` must not be recreated.  
+> `requirement.txt` is a legacy Streamlit pip pin, not the product requirements.
+
+---
+
+## 1. Project Purpose and Objectives
+
+ATLAS is a single-user personal productivity, focus, and accountability web application. It helps the user:
+
+- Define goals and organize them into projects.
+- Break projects into actionable tasks.
+- Decide what to work on next.
+- Work with fewer distractions.
+- Review progress and identify obstacles.
+- Adjust plans and build sustainable habits.
+
+ATLAS is not a generic task manager or a conversational chatbot. It is a practical personal working system.
+
+**Product principles:**
+- Clarity over complexity.
+- Action over planning.
+- Realistic productivity.
+- User control.
+- Accountability without punishment.
+- Minimal distractions.
+- AI as an assistant, not a replacement for user judgment.
+
+**Milestone 1 objective:** Build a functional foundation: application shell and navigation, dashboard, project/task CRUD, PostgreSQL persistence, FastAPI backend, React frontend, Alembic migrations, validation/error handling, automated tests, and setup documentation.
+
+**Milestone 1 completion criterion:** A user can create, view, update, and delete projects and tasks through the frontend, with changes persisted in PostgreSQL.
+
+**Milestones:**
+
+| Milestone | Focus |
+|---|---|
+| M1 | Application foundation: shell, dashboard, project/task CRUD, PostgreSQL, FastAPI, React, migrations, tests, docs |
+| M2 | Daily planning and prioritization |
+| M3 | Focus workspace and accountability/reflection |
+| M4 | AI integration (Ollama + Llama 3.2) |
+| M5 | Refinement, reliability, performance, docs |
+
+**AI is not part of M1.** Do not add AI, Ollama, Llama, or AI-related endpoints in M1.
+
+---
+
+## 2. Confirmed Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React + TypeScript + Vite |
+| Frontend package manager | pnpm (existing `pnpm-lock.yaml`) |
+| Backend | Python + FastAPI + Pydantic v2 |
+| Database | PostgreSQL |
+| ORM | SQLAlchemy 2.0 |
+| Migrations | Alembic |
+| DB driver | psycopg 3 |
+| Infrastructure | Docker Compose for PostgreSQL |
+| Local services | FastAPI and React run locally during development |
+| Environment | Windows, solo developer |
+| Backend tests | pytest + httpx |
+| Frontend tests | Vitest + React Testing Library |
+| Version control | Git |
+| Future AI (M4) | Ollama + Llama 3.2, local inference |
+
+**Rules:**
+- Do not replace these technologies without explicit owner approval.
+- Do not add a new framework, state manager, UI library, ORM, or database without justification and approval.
+- Prefer free and open-source tools. No mandatory paid API, subscription, or commercial service.
+- Keep dependencies minimal. Do not add a package for something the standard library or existing dependencies already handle.
+- The SRS lists the AI model as “to be evaluated”; the owner has confirmed **Ollama + Llama 3.2** for later milestones. This does not bring AI into M1.
+
+---
+
+## 3. Repository Architecture
+
+**Authoritative files:**
+- `requirements.md` — product source of truth.
+- `AGENTS.md` — engineering instructions (this file).
+- `ROADMAP.md` — milestone roadmap (planning only; not a requirement source).
+- `.env.example` — documented configuration template (to be created).
+- Alembic migrations — versioned database history.
+
+**Retired / legacy:**
+- `implementation_plan.md` — retired and replaced by `ROADMAP.md`. Do not recreate it.
+- `app.py`, `database.py`, `requirement.txt`, `data/anchor.db` — legacy Streamlit/SQLite prototype, branded ANCHOR. Treat as reference only. Do not extend it, and do not delete it without explicit owner approval.
+- `.claude/` and `.agents/` contain broken Streamlit skill symlinks. Ignore them. Do not create duplicate rule files (`CLAUDE.md`, `.cursorrules`, etc.); `AGENTS.md` is the single instruction file.
+
+**Target structure:**
+
+```text
+atlas/
+  AGENTS.md
+  requirements.md
+  ROADMAP.md                 # milestone roadmap
+  README.md                  # setup and development instructions
+  .env.example
+  .gitignore
+  backend/
+    .venv/                   # local only, gitignored
+    app/
+      main.py                # FastAPI app factory / entry point
+      core/config.py         # Pydantic Settings
+      db/session.py          # engine + session factory
+      db/base.py             # declarative base
+      models/                # SQLAlchemy models
+      schemas/               # Pydantic v2 schemas
+      api/                   # routers and dependencies
+      services/              # business logic
+    alembic/
+    alembic.ini
+    requirements.txt         # pinned backend dependencies
+    tests/
+  frontend/
+    src/
+      pages/
+      components/
+      services/api.ts
+      types/
+    ...
+  infra/
+    docker-compose.yml       # PostgreSQL only for M1
+  data/                      # legacy SQLite, gitignored
+```
+
+**Architecture rules:**
+- Modular monolith. No microservices.
+- Backend layers: routes → services → models. Keep business logic out of route handlers.
+- Frontend layers: pages → components → services/types.
+- PostgreSQL is the target database. The SQLite prototype is not the target.
+- Only PostgreSQL runs in Docker in M1. FastAPI and React run locally.
+- Keep the root clean. Do not add unnecessary files or documentation.
+
+---
+
+## 4. Coding Standards
+
+- Inspect the repository before changing it; never assume it is empty.
+- Preserve existing working code and configurations. Do not replace files without understanding their purpose.
+- Make the smallest coherent change. One logical feature at a time.
+- Avoid drive-by refactors and unrelated formatting churn.
+- Use type hints in Python and explicit types in TypeScript. Avoid `any` unless justified.
+- Naming:
+  - Python: `snake_case` for functions/variables/modules; `PascalCase` for classes.
+  - TypeScript: `camelCase` for variables/functions; `PascalCase` for components/types.
+  - Database: `snake_case`, plural table names.
+- No wildcard imports. Keep imports organized.
+- Handle errors explicitly. Do not swallow exceptions or fail silently.
+- Return meaningful error messages. Do not expose stack traces or secrets to users.
+- Log server-side only; never log passwords, tokens, or private content.
+- Write comments only where they explain intent or non-obvious behavior. Remove dead and commented-out code.
+- Do not introduce a dependency without a clear reason and owner approval.
+- Do not create additional documentation files unless they are required by the SRS or explicitly requested.
+
+---
+
+## 5. Backend Development Conventions
+
+- FastAPI app entry point: `backend/app/main.py`.
+- Organize routers under `backend/app/api/`; keep route handlers thin.
+- Put business logic in `backend/app/services/`.
+- Use dependency injection for database sessions.
+- Use SQLAlchemy 2.0 typed models (`Mapped`, `mapped_column`).
+- Use Pydantic v2 schemas for all request/response bodies:
+  - `Create`, `Update`, and `Read` schemas per entity.
+  - `ConfigDict(from_attributes=True)` for ORM-backed reads.
+  - Validate required fields, enums, and non-empty titles.
+- Configuration:
+  - Load settings through `pydantic-settings`.
+  - Read from environment variables / `.env`.
+  - Never hardcode credentials or connection strings.
+- Database access:
+  - Confirmed: async SQLAlchemy 2.0 with psycopg 3 (`postgresql+psycopg://`).
+  - Do not mix sync and async ORM styles.
+- REST conventions:
+  - Resource routes: `/projects`, `/tasks`, `/health`, `/health/db`.
+  - Use `GET` for reads, `POST` for creation, `PATCH` for partial updates, `DELETE` for deletion.
+  - Return appropriate status codes: `200`/`201`, `204`, `400`/`422`, `404`, `409` where relevant.
+  - Use a consistent JSON error shape.
+- Tasks:
+  - `project_id` is **optional**. Standalone tasks are valid.
+  - `POST /tasks` must support an optional `project_id`.
+  - `GET /projects/{project_id}/tasks` may remain as a convenience route.
+- Project deletion:
+  - Confirmed policy: set associated tasks’ `project_id` to `NULL` so they become standalone (`ON DELETE SET NULL`); require UI confirmation.
+  - Do not cascade-delete tasks by default.
+  - Never delete unrelated data.
+- Timestamps:
+  - `created_at` and `updated_at` are server-managed UTC timestamps.
+  - Task `completed_at` is set when status becomes `Completed` and cleared when reopened.
+- Enums:
+  - Project status: `Planned`, `Active`, `On Hold`, `Completed`, `Archived`.
+  - Project priority: `Low`, `Medium`, `High`.
+  - Task status: `Todo`, `In Progress`, `Completed`.
+  - Task priority: `Low`, `Medium`, `High`.
+- CORS:
+  - Allow only the local frontend origin during development.
+  - Do not use wildcard CORS in production.
+- M1 has no authentication, no AI endpoints, and no notification system.
+
+---
+
+## 6. Frontend Development Conventions
+
+- React function components and hooks. TypeScript + Vite.
+- Structure:
+  - `pages/` for route-level screens.
+  - `components/` for reusable UI.
+  - `services/api.ts` for the typed API client.
+  - `types/` for shared TypeScript interfaces.
+- API client:
+  - Centralize fetch logic in one typed client.
+  - Use `VITE_API_URL` for the backend base URL.
+  - Handle loading, success, and error states.
+  - Never put secrets in frontend code or `VITE_` variables.
+- State:
+  - Prefer local component state.
+  - Do not add a state management library without justification and approval.
+- UI:
+  - Clean, modern, minimal, distraction-free.
+  - Clear hierarchy, readable typography, consistent spacing, simple navigation.
+  - Responsive across desktop and mobile.
+  - Provide accessible labels and keyboard-friendly controls.
+  - Provide meaningful empty, loading, and error states.
+- Navigation:
+  - Planned sections: Dashboard, Projects, Tasks, Daily Plan, Focus, Reflections, AI Assistant, Settings.
+  - In M1, implement Dashboard, Projects, and Tasks.
+  - Show unimplemented sections as “coming soon” or disabled. Do not present them as functional.
+- Forms:
+  - Validate input and show clear messages.
+  - Disable submit while a request is pending.
+  - Confirm destructive actions such as deleting a project or task.
+- Styling:
+  - Follow the existing CSS conventions.
+  - Do not add a UI framework or CSS-in-JS library without approval.
+- Package manager:
+  - Use pnpm, matching the existing `pnpm-lock.yaml`.
+  - Do not add npm or yarn lockfiles.
+- The frontend communicates only with the FastAPI backend. It must never access the database or the AI model directly.
+
+---
+
+## 7. Database and Migration Conventions
+
+- Target database: PostgreSQL. The SQLite prototype is legacy and must not be extended.
+- Use Alembic for every schema change.
+- Do not use `create_all()` at application runtime; schema changes belong in migrations.
+- Keep migrations under version control.
+- Naming:
+  - Plural `snake_case` table names: `projects`, `tasks`.
+  - `snake_case` columns.
+  - Foreign keys: `<singular_entity>_id` (e.g., `project_id`).
+  - Index foreign keys and columns used for filtering/sorting.
+- Primary keys:
+  - Preserve the existing convention: integer auto-increment `id`.
+  - Do not change the primary-key strategy without approval and a migration.
+- Timestamps:
+  - `created_at` and `updated_at` on both entities, UTC.
+  - `completed_at` on tasks, nullable.
+- Enums:
+  - Use the exact SRS values for project/task status and priority.
+  - Enforce at the application layer and, where practical, with database constraints.
+- Relationships:
+  - One project has many tasks.
+  - `tasks.project_id` is nullable.
+  - Define the project-deletion policy before implementing deletion.
+  - Preferred default: `ON DELETE SET NULL` for `tasks.project_id`.
+- Constraints:
+  - Titles are `NOT NULL` and validated as non-empty.
+  - Status and priority must be valid values.
+  - Do not add unrelated cascades.
+- Migrations:
+  - One logical schema change per revision.
+  - Test both upgrade and downgrade.
+  - Never edit a migration that has already been applied.
+  - Keep seed/test data separate from schema migrations.
+- Do not add future entities (Daily Plans, Focus Sessions, Daily Reflections, Task Subtasks, AI Interaction History) during M1. Design for expansion, but do not implement them prematurely.
+
+---
+
+## 8. Testing and Verification
+
+- Backend:
+  - Use pytest + httpx.
+  - Use an isolated test database or transaction rollback.
+  - Cover success cases, validation errors (`422`), not-found (`404`), standalone tasks, and the project-deletion policy.
+  - Override the database dependency in tests; do not test against the dev database.
+- Frontend:
+  - Use Vitest + React Testing Library.
+  - Test forms, task interactions, and the API client with mocked requests.
+  - Avoid `any` in tests.
+- Before claiming a feature is complete:
+  - Run the relevant backend tests.
+  - Run the frontend typecheck/build/lint/tests.
+  - Perform a manual smoke test for UI changes.
+  - Verify migrations upgrade and downgrade.
+- Common commands (Windows PowerShell):
+  - Backend: `cd backend; .\.venv\Scripts\Activate.ps1; uvicorn app.main:app --reload --port 8000`
+  - Backend tests: `pytest -v`
+  - Migrations: `alembic upgrade head`
+  - Frontend: `cd frontend; pnpm dev`
+  - Frontend checks: `pnpm build`, `pnpm lint`, `pnpm test` (once configured)
+  - PostgreSQL: `docker compose -f infra/docker-compose.yml up -d`
+- Report:
+  - Files changed.
+  - Implementation details.
+  - Tests run and results.
+  - Known limitations.
+- Do not claim a feature is complete unless it has been verified.
+
+---
+
+## 9. Security and Environment Variables
+
+- Keep configuration and credentials in environment variables.
+- `.env` is local and gitignored. `.env.example` is committed with placeholders only.
+- Expected variables (adjust if the implementation requires more, but document them):
+  - `DATABASE_URL`
+  - `POSTGRES_USER`
+  - `POSTGRES_PASSWORD`
+  - `POSTGRES_DB`
+  - `POSTGRES_PORT`
+  - `BACKEND_PORT`
+  - `FRONTEND_PORT`
+  - `VITE_API_URL`
+- Only `VITE_`-prefixed variables are exposed to the frontend. Never put secrets there.
+- Restrict CORS to the local frontend origin during development.
+- Validate and sanitize input on the backend with Pydantic; validate on the frontend for user experience.
+- Do not log sensitive information.
+- Do not expose stack traces or internal details to end users.
+- M1 has no authentication. Do not add authentication, registration, or multi-user features without explicit approval.
+- No paid services or external AI APIs. Local AI, when added in M4, stays behind the backend.
+- The AI model must never receive unrestricted database access.
+
+---
+
+## 10. AI Integration Principles
+
+**AI is a later milestone (M4) and is outside M1.** Do not implement any AI functionality in M1.
+
+When AI is implemented:
+- Use Ollama + Llama 3.2 for local inference, as confirmed by the owner.
+- The frontend must never call Ollama directly.
+- Add a backend AI service layer; the backend owns context retrieval, validation, and persistence.
+- Give the model curated application context, not unrestricted database access.
+- AI may propose actions, but it must not automatically change project or task data.
+- The user must explicitly approve AI-proposed changes.
+- The backend must validate all AI-generated structured outputs before applying them.
+- Handle model errors, timeouts, and malformed responses gracefully.
+- AI must acknowledge uncertainty, must not invent completion or progress, and must not shame the user.
+- AI must not encourage unnecessary new projects.
+- Do not use paid AI APIs or send private application data to external services without explicit consent.
+- Keep AI code isolated so it can be added without destabilizing the M1 foundation.
+
+---
+
+## 11. Incremental Development Workflow
+
+1. Read `requirements.md` and this file.
+2. Inspect the repository and current state. Do not assume an empty project.
+3. Choose one M1 deliverable or one logical feature.
+4. Plan the smallest coherent change and list the files to touch.
+5. Preserve working code. Do not delete or replace files without understanding them and, where required, owner approval.
+6. Implement in dependency order: migration → model → schema → service → route → test → frontend.
+7. Run the relevant tests and verification commands.
+8. Report modified files, implementation details, test results, and known limitations.
+9. Update documentation only when necessary.
+10. Stop and ask when requirements are ambiguous, conflicting, or out of scope.
+
+**Do not:**
+- Claim a feature is complete without verification.
+- Introduce unnecessary dependencies, files, or documentation.
+- Recreate the retired `implementation_plan.md`.
+- Mix multiple unrelated features in one change.
+- Implement later-milestone features early.
+
+---
+
+## 12. Scope Control
+
+- `requirements.md` is the product source of truth. Do not replace it.
+- Do not invent requirements or add features that are not in the SRS.
+- Technical conventions in this file are engineering defaults, not product requirements. If a convention conflicts with the SRS, the SRS wins.
+- M1 in scope:
+  - Application structure and navigation.
+  - Dashboard interface (simplified is acceptable).
+  - Project CRUD.
+  - Task CRUD.
+  - Project-task relationships, including standalone tasks.
+  - PostgreSQL integration.
+  - FastAPI backend.
+  - React frontend integration.
+  - Database migrations.
+  - Basic validation and error handling.
+  - Automated tests and setup documentation.
+- M1 out of scope:
+  - Multi-user authentication and registration.
+  - Cloud synchronization.
+  - Paid AI APIs.
+  - Microservices.
+  - Complex AI agent frameworks.
+  - Autonomous AI database modification.
+  - Automatic task scheduling.
+  - Social features and team collaboration.
+  - Excessive gamification.
+  - Complex notification systems.
+  - Mobile native applications.
+  - Daily planning, focus sessions, reflections, and AI assistance (later milestones).
+- If a requested change is out of scope, flag it and ask before implementing.
+- Preserve the legacy Streamlit prototype as reference. Do not extend it. Do not delete it without explicit approval.
+- Document any approved deviation from the SRS or this file.
+
+---
+
+**End of instructions.**
