@@ -1,7 +1,7 @@
 # ATLAS Implementation Roadmap
 
-**Status:** Approved — v2, owner-confirmed 2026-12-10.  
-**Product source of truth:** `requirements.md` (ATLAS SRS v1.1, Scope Revision).  
+**Status:** Approved — v3, owner-confirmed 2026-12-10.  
+**Product source of truth:** `requirements.md` (ATLAS SRS v1.2, Portfolio Deployment and Notifications).  
 **Engineering conventions:** `AGENTS.md`.  
 **Scope:** Single developer, Windows, incremental delivery, modular monolith, multi-account with isolated data.  
 **Non-goals:** Microservices, premature agent orchestration, shared workspaces, paid services, mobile native apps, two-way calendar sync.
@@ -12,7 +12,7 @@
 
 ## 1. Requirements alignment
 
-`requirements.md` v1.1 defines seven milestones. This roadmap follows that sequence. The 2026-12-10 revision added multi-account authentication, subtasks, plan history, planned-duration focus sessions, commitment guards, momentum, the Idea Inbox, export, and ICS calendar export.
+`requirements.md` v1.2 defines seven milestones. This roadmap follows that sequence. The 2026-12-10 revision added multi-account authentication, subtasks, plan history, planned-duration focus sessions, commitment guards, momentum, the Idea Inbox, export, ICS calendar export, and free notifications, and set a free-tier multi-account portfolio deployment target.
 
 | Milestone | SRS coverage | Status |
 |---|---|---|
@@ -20,7 +20,7 @@
 | M2 — Planning, Subtasks, Commitment Guard | SRS M2 | Committed |
 | M3 — Accounts, Idea Inbox, Export | SRS M3 | Committed |
 | M4 — Focus and Review | SRS M4 | Committed |
-| M5 — Calendar Export | SRS M5 | Committed |
+| M5 — Calendar and Notifications | SRS M5 | Committed |
 | M6 — AI Integration (inline) | SRS M6 | Committed |
 | M7 — Refinement | SRS M7 | Committed |
 
@@ -28,13 +28,13 @@
 
 | Candidate | Status |
 |---|---|
-| Mobile notifications (ntfy/Telegram) | Candidate; see §6 for execution guidance |
 | Two-way calendar sync | Candidate; current scope is ICS only |
 | Personal productivity pattern analysis | Candidate after M6 |
 | Monthly reviews | Candidate; weekly review ships in M4 |
 | Adaptive planning based on energy | Candidate; requires energy data |
 | Shared workspaces / collaboration | Out of scope; requires explicit approval |
 | Deeper AI capabilities | Candidate after M6 |
+| Email verification and password reset | Candidate; requires a free email service |
 
 ---
 
@@ -46,7 +46,7 @@
 | M2 | Planning | Daily plans with history, subtasks, guards, momentum | M1 |
 | M3 | Accounts and ownership | Multi-account login, isolation, Idea Inbox, export | M2 |
 | M4 | Execution and reflection | Planned-duration focus sessions, interruptions, weekly review | M1–M3 |
-| M5 | Calendar visibility | ICS export and tokenized feed | M1–M3 |
+| M5 | Calendar and notifications | ICS export plus free deterministic reminders | M1–M3 |
 | M6 | AI assistance | Inline, validated proposals with approval | M1–M5, Ollama |
 | M7 | Refinement | Reliability, performance, backup, polish | M1–M6 |
 
@@ -89,7 +89,8 @@
 | Focus sessions | Planned duration, task link, pauses, server-persisted active session, floating timer |
 | Export | JSON bundle + per-entity CSV; M3 |
 | AI surface | Inline actions only; no chat page; proposals require approval |
-| Notifications | Candidate only; ntfy/Telegram if approved later |
+| Notifications | Committed in M5; ntfy/Telegram free channels only; secret-protected dispatch |
+| Deployment | Free-tier public portfolio demo; single-origin preferred; HTTPS; multiple isolated accounts |
 | DB style | Async SQLAlchemy + psycopg 3 |
 | Project deletion | `ON DELETE SET NULL` for tasks |
 | Package manager | pnpm |
@@ -134,7 +135,7 @@ Build a functional, account-scoped foundation: React shell, dashboard, project/t
 
 ## Dependencies
 
-- Approved `requirements.md` v1.1 and `AGENTS.md`.
+- Approved `requirements.md` v1.2 and `AGENTS.md`.
 - Docker Desktop, Python venv, Node.js + pnpm, Git.
 - Baseline commit (done).
 - No auth UI, AI, or external services.
@@ -288,7 +289,7 @@ Help the user decide what to work on today, keep an honest plan history, split w
 
 ## Goal
 
-Secure the application for multi-account use, isolate data, capture ideas without abandoning current work, and give the user ownership of their data.
+Secure the application for multi-account use, isolate data, capture ideas without abandoning current work, give the user ownership of their data, and deploy a public free-tier demo.
 
 ## Features
 
@@ -301,6 +302,7 @@ Secure the application for multi-account use, isolate data, capture ideas withou
 - Account deletion.
 - CLI password reset.
 - Login rate limiting.
+- Free-tier deployment baseline: public HTTPS URL, multiple isolated accounts.
 
 ## Technical components
 
@@ -308,12 +310,14 @@ Secure the application for multi-account use, isolate data, capture ideas withou
 
 **Frontend:** login/register pages, auth context, protected routes, logout, Inbox page, export controls, account settings.
 
+**Deployment:** one free-tier backend service serving the built frontend, plus a free PostgreSQL provider; secrets through host environment variables.
+
 **Security:** HTTPS required beyond localhost; no token in `localStorage`; feed/notification secrets in env.
 
 ## Dependencies
 
 - M1 and M2 complete.
-- Deployment decision if the app will be reachable from a phone or tunnel.
+- Free-tier hosting and PostgreSQL accounts.
 - `SESSION_SECRET` configured.
 
 ## Tasks in implementation order
@@ -330,7 +334,10 @@ Secure the application for multi-account use, isolate data, capture ideas withou
 10. Export UI and download handling.
 11. Account deletion and CLI reset.
 12. Frontend and backend tests.
-13. Documentation, including deployment/HTTPS notes.
+13. Serve the built frontend from the backend for a single-origin deployment.
+14. Deploy to free-tier hosting with a free PostgreSQL provider and HTTPS.
+15. Document deployment, secrets, cold starts, and rate limits.
+16. Verify two accounts on the public demo.
 
 ## Acceptance criteria
 
@@ -343,6 +350,7 @@ Secure the application for multi-account use, isolate data, capture ideas withou
 - CSV export works per entity.
 - Account deletion removes only that account's data.
 - Rate limiting works.
+- A public HTTPS demo runs on free-tier services with at least two isolated accounts.
 
 ## Testing strategy
 
@@ -359,6 +367,7 @@ Secure the application for multi-account use, isolate data, capture ideas withou
 - Isolation tests pass.
 - Export verified by re-import or inspection.
 - No secrets logged.
+- Public two-account demo deployed and verified.
 - Documentation updated.
 - Committed.
 
@@ -446,63 +455,89 @@ Help the user execute planned work and reflect constructively, with task-linked 
 
 ---
 
-# Milestone 5 — Calendar Export
+# Milestone 5 — Calendar and Notifications
 
 ## Goal
 
-Make planned and due work visible in the user's calendar without two-way synchronization.
+Make planned and due work visible in the user's calendar and send free, deterministic reminders that help the user remember work without spam.
 
 ## Features
 
+**Calendar (ICS only)**
+
 - ICS file download.
 - Tokenized ICS feed for subscription.
-- Stable event identifiers.
-- Sequence increments on updates.
+- Stable event identifiers and incrementing sequence.
 - Token rotation/revocation.
 - All-day events for due dates and planned dates.
 
+**Notifications (free channels only)**
+
+- Per-account notification settings: channel (ntfy/Telegram), destination, quiet hours, daily cap.
+- Deterministic triggers: missing daily plan, MIT not started, due-today tasks, close-out.
+- Deduplication per account, event, and date.
+- Secret-protected dispatch endpoint for external schedulers.
+- Notification log.
+- Generic payloads on public topics.
+
 ## Technical components
 
-**Backend:** calendar service, ICS serialization, token validation, feed endpoint.
+**Backend:** calendar service, ICS serialization, token validation, feed endpoint; notification service, ntfy/Telegram adapters, notification settings/log models, dispatch endpoint.
 
-**Security:** feed token is a secret; never logged; revocable.
+**Security:** feed token and dispatch secret are secrets; never logged; revocable.
+
+**Scheduling:** in-process asyncio loop while the host is awake; an external free scheduler (for example a scheduled CI job) calling the dispatch endpoint when the host sleeps.
 
 ## Dependencies
 
-- M1–M3 complete (auth required for the feed token).
-- Decision on reachability: manual import or private tunnel/VPN.
+- M1–M3 complete (auth required for feed tokens and per-account settings).
+- Public HTTPS deployment from M3, so calendar providers and the phone can reach the feed.
+- Free ntfy topic or Telegram bot.
 
 ## Tasks in implementation order
 
-1. Confirm which dates become events (due date, planned date, or both).
+1. Confirm which dates become events and which notification triggers ship.
 2. ICS generation with stable UIDs and sequence.
 3. Download endpoint.
-4. Tokenized feed endpoint.
-5. Token rotation.
-6. Tests for ICS shape and token validation.
-7. Documentation for importing and subscribing.
+4. Tokenized feed endpoint and rotation.
+5. Notification settings model and per-account endpoints.
+6. ntfy adapter.
+7. Telegram adapter.
+8. Deterministic trigger evaluation.
+9. Dedupe, quiet hours, daily cap.
+10. Secret-protected dispatch endpoint.
+11. In-process scheduler plus external scheduler documentation.
+12. Notification settings UI.
+13. Tests for ICS, token validation, and notification dispatch (mocked).
+14. Manual test with a real ntfy/Telegram channel.
+15. Documentation for importing/subscribing and setting up notifications.
 
 ## Acceptance criteria
 
 - ICS downloads and imports into a calendar client.
 - The feed updates when tasks change.
-- Stable UIDs prevent duplicates.
-- Invalid or revoked tokens are rejected.
-- Token never appears in logs.
-- No two-way sync.
+- Stable UIDs prevent duplicates; revoked tokens are rejected.
+- A configured free channel receives a reminder.
+- The same reminder is not sent twice in a day.
+- Quiet hours and the daily cap are respected.
+- Dispatch requires the shared secret.
+- No paid push service.
+- Token and secrets never appear in logs.
 
 ## Testing strategy
 
-- ICS parsing tests.
-- Token validation and rotation.
-- Manual import/subscription in at least one calendar client.
+- ICS parsing and token validation.
+- Notification trigger evaluation with fixed clocks.
+- Dedupe, quiet hours, and cap.
+- Mocked ntfy/Telegram calls.
+- Manual real-channel test.
 - Regression: M1–M4.
 
 ## Definition of done
 
 - Acceptance criteria pass.
 - Tests pass.
-- Documentation covers reachability and privacy.
+- Calendar and notification docs cover reachability, privacy, and free-tier limits.
 - Committed.
 
 ---
@@ -609,7 +644,6 @@ Improve usability, reliability, performance, and documentation after the core mi
 - Backup and recovery verification.
 - Accessibility and responsive improvements.
 - Documentation updates.
-- Optional notifications, only if approved.
 - Final review.
 
 ## Technical components
@@ -667,22 +701,48 @@ Improve usability, reliability, performance, and documentation after the core mi
 
 ---
 
-## 4. Mobile notifications — execution guidance (candidate)
+## 4. Free-tier deployment and notifications — execution guidance
 
-Not committed. If approved, the cheapest reliable path is **ntfy**:
+### Notifications (committed in M5)
+
+Cheapest reliable free path: **ntfy** (ntfy.sh or self-hosted). Telegram is the private alternative.
 
 1. Install the ntfy app; subscribe to a long random topic.
-2. Add `NTFY_SERVER` and `NTFY_TOPIC` to `.env`; treat the topic as a secret.
+2. Add `NTFY_SERVER` and `NTFY_TOPIC` to the host environment; treat the topic as a secret.
 3. Add a `NotificationService` using the existing `httpx` dependency.
 4. Send only deterministic triggers: missing plan, MIT not started, due-today, close-out.
-5. Run an `asyncio` dispatch loop in FastAPI's lifespan every few minutes.
+5. Run an `asyncio` dispatch loop in FastAPI's lifespan while the host is awake.
 6. Deduplicate with a `notifications_log` table.
 7. Respect quiet hours and a daily cap.
 8. Send generic text on public topics; self-host or use Telegram for task titles.
-9. Mock outbound calls in tests.
-10. Build it only after auth and a deliberate exposure decision.
+9. Protect the dispatch endpoint with `NOTIFICATION_DISPATCH_SECRET`.
+10. Mock outbound calls in tests.
+11. If the free host sleeps, schedule a GitHub Actions workflow to call the dispatch endpoint.
 
-Telegram and email are viable alternatives behind the same interface. Do not add notifications before M7.
+Telegram and email are viable alternatives behind the same interface. No paid push service.
+
+### Free-tier deployment
+
+Recommended shape:
+
+- One backend service that also serves the built React app, so cookies stay same-origin.
+- A free PostgreSQL provider with connection pooling.
+- Split frontend hosting only if you accept cross-origin cookies (`SameSite=None; Secure`) and exact-origin CORS.
+
+Provider options (free tiers change; verify at deployment time):
+
+- Backend: Render free web service, Koyeb, or an always-free VM.
+- PostgreSQL: Neon, Supabase, or the host's free Postgres.
+- Static frontend (if split): Cloudflare Pages, Vercel, or Netlify.
+- Scheduler: GitHub Actions scheduled workflow, or an always-free VM.
+
+Constraints:
+
+- Free web services sleep; the first request is slow.
+- Sleeping hosts miss in-process schedules, so use an external scheduler.
+- Connection limits require pooling and a small pool size.
+- Open registration invites abuse; rate-limit and add an invite code if needed.
+- No paid services. Re-verify free-tier terms at deployment time.
 
 ---
 
@@ -692,14 +752,16 @@ Telegram and email are viable alternatives behind the same interface. Do not add
 |---|---|---|
 | Seven milestones | Scope expansion beyond the original five | Ship thin, verify each milestone, do not parallelize |
 | Auth retrofit | Late auth requires touching every query | Add `user_id` in M1; auth in M3 before exposure |
-| Network exposure | Phone/calendar access expands the attack surface | Tailscale or authenticated tunnel; HTTPS; no direct public Uvicorn |
+| Public deployment | A free-tier public demo expands the attack surface | HTTPS, auth, rate limits, exact CORS, no direct public Uvicorn |
+| Free-tier limits | Sleeping hosts, cold starts, database connection caps | Single-origin service, pooling, external scheduler, documented cold starts |
+| Open registration | Abuse and spam accounts on a public portfolio demo | Rate limits; optional invite code |
 | Momentum streak | Can become punitive or hollow | Opt-in, quiet, freezable, no public leaderboard |
 | Portfolio guard | Hard block may frustrate | Narrow scope (new Active projects only) plus archive/hold/park alternatives |
 | Local LLM JSON | Llama 3.2 may produce malformed output | Schema-constrained output, one repair retry, timeout, manual fallback |
 | Plan snapshots | History can drift from live tasks | Snapshot title/minutes; read-only past plans |
 | Subtasks | One level may feel limiting | Keep one level; revisit only with explicit approval |
-| ICS reachability | Calendar clients cannot reach localhost | Manual import first; tokenized feed via tunnel |
-| Notifications | Built and ignored | Candidate only; build after a repeated real miss |
+| ICS reachability | Calendar clients cannot reach localhost | Public HTTPS feed from M3; manual import as fallback |
+| Notifications | Built and ignored, or missed while the host sleeps | Committed in M5; deterministic triggers, dedupe, external scheduler |
 | Python 3.14 | Library lag | Pinned dependencies, early tests |
 | Legacy prototype | Confusion with target architecture | Reference only; do not extend |
 
@@ -711,3 +773,4 @@ Telegram and email are viable alternatives behind the same interface. Do not add
 |---|---|
 | 2026-12-05 | Initial roadmap approved; M1–M5; single-user; decisions confirmed. |
 | 2026-12-10 | Scope revision: multi-account auth, one-level subtasks, plan history, planned-duration focus, guards/momentum, Idea Inbox, export, ICS calendar, inline AI; milestones renumbered M1–M7. |
+| 2026-12-10 | Notifications committed to M5 using free channels (ntfy/Telegram) with a secret-protected dispatch endpoint; ICS confirmed as the only calendar scope; free-tier multi-account portfolio deployment target added to M3. |

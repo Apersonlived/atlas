@@ -1,7 +1,7 @@
 # AGENTS.md — ATLAS Engineering Instructions
 
 **Status:** Permanent instructions for AI coding agents working on ATLAS.  
-**Product source of truth:** `requirements.md` (ATLAS SRS, v1.1 Scope Revision).  
+**Product source of truth:** `requirements.md` (ATLAS SRS, v1.2 Portfolio Deployment and Notifications).  
 **Engineering conventions:** This file.  
 **Conflict rule:** If this file and `requirements.md` disagree, `requirements.md` wins. Stop and ask rather than guessing.
 
@@ -46,7 +46,7 @@ ATLAS is not a generic task manager or a conversational chatbot. It is a practic
 | M2 | Daily planning with history, optional one-level subtasks, portfolio/workload guards, opt-in momentum |
 | M3 | Accounts and access, Idea Inbox, JSON/CSV export |
 | M4 | Focus sessions with planned durations, reflections, weekly review |
-| M5 | ICS calendar export and tokenized feed |
+| M5 | ICS calendar export and free notifications (ntfy/Telegram) |
 | M6 | Inline AI assistance (Ollama + Llama 3.2) |
 | M7 | Refinement, reliability, performance, docs |
 
@@ -67,7 +67,7 @@ ATLAS is not a generic task manager or a conversational chatbot. It is a practic
 | DB driver | psycopg 3 |
 | Authentication | Session cookies + Argon2id |
 | Calendar export | ICS |
-| Notifications (candidate) | ntfy or Telegram |
+| Notifications | ntfy or Telegram (free) |
 | Infrastructure | Docker Compose for PostgreSQL |
 | Local services | FastAPI and React run locally during development |
 | Environment | Windows, solo developer |
@@ -143,6 +143,9 @@ atlas/
 - Authentication is a backend boundary: every request resolves the current account before reaching a service.
 - Keep account scoping in the service/query layer; never trust a `user_id` supplied by the client.
 - Keep AI, calendar export, and data export behind dedicated services.
+- Deployment is free-tier friendly: prefer one service that serves the built frontend so cookies stay same-origin.
+- Use HTTPS and exact-origin CORS in any public deployment.
+- Never expose Uvicorn directly to the public internet without TLS and authentication.
 - PostgreSQL is the target database. The SQLite prototype is not the target.
 - Only PostgreSQL runs in Docker. FastAPI and React run locally.
 - Keep the root clean. Do not add unnecessary files or documentation.
@@ -238,6 +241,13 @@ atlas/
 - Calendar:
   - ICS only. Stable event IDs, incrementing sequence, revocable feed token.
   - Never log the feed token.
+- Notifications:
+  - Free channels only: ntfy (default) or Telegram. No paid push services.
+  - Deterministic triggers only; no vague or promotional notifications.
+  - Deduplicate per account, event, and day; enforce quiet hours and a daily cap.
+  - Protect the dispatch endpoint with a shared secret.
+  - Never send task titles over a public topic.
+  - Mock outbound calls in tests.
 - Commitment guard:
   - Hard-block only new Active projects beyond the configured limit.
   - Soft-warn on workload; never block edits, completion, or deletion.
@@ -390,7 +400,9 @@ atlas/
   - `VITE_API_URL`
   - `SESSION_SECRET`
   - `CALENDAR_FEED_SECRET`
-  - `NTFY_SERVER`, `NTFY_TOPIC` (optional, only if notifications are approved)
+  - `NOTIFICATION_DISPATCH_SECRET`
+  - `NTFY_SERVER`, `NTFY_TOPIC`
+  - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (optional alternative to ntfy)
 - Only `VITE_`-prefixed variables are exposed to the frontend. Never put secrets there.
 - Restrict CORS to the local frontend origin during development.
 - Validate and sanitize input on the backend with Pydantic; validate on the frontend for user experience.
@@ -400,6 +412,8 @@ atlas/
 - Require HTTPS whenever the backend is reachable beyond localhost. Do not expose Uvicorn directly to the public internet.
 - Use HttpOnly, SameSite session cookies and Argon2id hashing; never store sessions in `localStorage`.
 - Treat calendar feed tokens and notification topics as secrets; they must be revocable and must never appear in logs or the frontend bundle.
+- On free-tier deployments, enforce rate limits and quotas and document cold-start behavior.
+- Public registration is open by default; add an invite code or admin approval if abuse becomes a problem.
 - No paid services or external AI APIs. Local AI, when added in M6, stays behind the backend.
 - The AI model must never receive unrestricted database access.
 
@@ -454,6 +468,7 @@ When AI is implemented:
 - `requirements.md` is the product source of truth. Do not replace it.
 - Do not invent requirements or add features that are not in the SRS.
 - Technical conventions in this file are engineering defaults, not product requirements. If a convention conflicts with the SRS, the SRS wins.
+- ATLAS is a portfolio project: it must stay deployable on free-tier infrastructure with multiple isolated accounts and HTTPS.
 - M1 in scope:
   - Application structure and navigation.
   - Dashboard interface (simplified is acceptable).
@@ -469,7 +484,7 @@ When AI is implemented:
   - Automated tests and setup documentation.
 - M1 out of scope:
   - Login and registration interfaces (Milestone 3).
-  - Daily planning, subtasks, focus sessions, reflections, momentum, export, calendar, and AI (later milestones).
+  - Daily planning, subtasks, focus sessions, reflections, momentum, export, calendar, notifications, and AI (later milestones).
   - Shared workspaces, roles, and collaboration.
   - Cloud synchronization.
   - Paid AI APIs.
@@ -479,7 +494,7 @@ When AI is implemented:
   - Automatic task scheduling.
   - Social features and team collaboration.
   - Excessive gamification. Bounded, opt-in momentum is in scope; public streaks and leaderboards are not.
-  - Complex notification systems. Notifications remain a candidate.
+  - Paid notification services. Free channels are in scope.
   - Mobile native applications.
   - Two-way calendar synchronization.
   - Nested subtasks beyond one level.

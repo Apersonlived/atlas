@@ -2,13 +2,13 @@
 
 **Project Name:** ATLAS  
 **Document Type:** Software Requirements Specification  
-**Version:** 1.1 – Scope Revision  
+**Version:** 1.2 – Portfolio Deployment and Notifications  
 **Revision Date:** 2026-12-10  
 **Project Type:** Multi-account Personal Productivity and AI-Assisted Focus Management Web Application  
 **Development Approach:** Incremental, milestone-based development  
 **Primary User:** Individual user; multi-account deployment with isolated personal workspaces
 
-> **Revision note (v1.1):** Owner-approved scope changes from 2026-12-10 are recorded here and supersede v1.0 where they conflict. See §14 Revision History. The changes include multi-account authentication, one-level optional subtasks, daily-plan history, planned-duration focus sessions, commitment guards with an opt-in momentum streak, an Idea Inbox, data export, and ICS calendar export.
+> **Revision note (v1.2):** Owner-approved changes from 2026-12-10. v1.1 introduced the scope revision (multi-account authentication, one-level subtasks, plan history, planned-duration focus sessions, guards and momentum, Idea Inbox, export, ICS calendar, inline AI). v1.2 promotes notifications to a committed milestone using free channels only and records the free-tier, multi-account portfolio deployment target. See §14 Revision History.
 
 ---
 
@@ -61,6 +61,8 @@ Each account is intended for an individual who:
 
 Data isolation is mandatory: an account must never read or modify another account's data.
 
+ATLAS is also a portfolio project. It must be deployable on free-tier infrastructure with multiple isolated accounts, HTTPS, and no mandatory paid service. The deployment target is a public demo, not only a private localhost tool.
+
 Shared workspaces, collaboration, roles, and team features remain outside the current scope.
 
 ## 1.4 Product Principles
@@ -94,9 +96,10 @@ ATLAS is planned to contain the following modules:
 7. Accountability, Momentum, and Review
 8. AI Assistant (inline actions)
 9. Calendar Export
-10. Accounts and Access
-11. Data Export and Backup
-12. Settings and Preferences
+10. Notifications
+11. Accounts and Access
+12. Data Export and Backup
+13. Settings and Preferences
 
 These modules will be developed incrementally.
 
@@ -391,7 +394,9 @@ Planned functionality:
 - Every data query is scoped to the current account.
 - Unauthenticated requests receive `401`.
 - Access to another account's resources is denied without revealing existence.
-- Login attempts are rate-limited.
+- Registration and login attempts are rate-limited.
+- Registration is open by default. Deployments may require an invite code to limit abuse on free tiers.
+- Email verification and email-based password reset are not required for the initial release.
 - There are no shared workspaces, roles, or invitations in the current scope.
 - Account deletion is destructive and requires explicit confirmation.
 
@@ -444,18 +449,44 @@ Planned functionality:
 - The feed token is a secret and must never be exposed in logs or the frontend bundle.
 - Two-way calendar synchronization is not part of the current scope.
 
-## 3.12 Notifications (Future Candidate)
+## 3.12 Notifications
 
-**Status:** Candidate, not committed.
+**Purpose:** Remind the user of planned work without adding a complex notification platform.
 
-If approved later, notifications should:
+Planned functionality:
 
-- Use a free, open-source or free-tier channel such as ntfy or Telegram.
-- Send deterministic triggers only, such as a missing daily plan or a due-today task.
+- Send reminders through a free channel: ntfy (default) or Telegram.
+- Deterministic triggers only: missing daily plan, MIT not started, due-today tasks, close-out.
 - Deduplicate per account, event, and day.
-- Respect quiet hours.
+- Respect quiet hours and a daily cap.
+- Provide a dispatch endpoint protected by a shared secret for external schedulers.
 - Send minimal content so a public channel does not leak task details.
-- Require authentication and a deliberate deployment decision before mobile access.
+- Allow each account to configure its own channel and destination.
+
+### Rules
+
+- No paid push service.
+- Notification topics and bot tokens are secrets.
+- Notifications are optional; core workflows never depend on them.
+- A free scheduler, such as a scheduled CI job, may call the dispatch endpoint when the backend host sleeps.
+
+## 3.13 Settings and Preferences
+
+**Purpose:** Let each account adjust planning and reminder behavior without changing core data.
+
+Planned functionality:
+
+- Configure the active-project limit and daily capacity.
+- Opt in or out of momentum.
+- Configure notification channel, destination, quiet hours, and daily cap.
+- Configure time zone and week start.
+- Manage the calendar feed token.
+
+### Rules
+
+- Settings apply only to the current account.
+- Disabling a feature never deletes existing data.
+- Core workflows must remain usable with default settings.
 
 ---
 
@@ -507,6 +538,9 @@ If approved later, notifications should:
 - Enforce per-account data isolation on every query.
 - Use HttpOnly cookies and Argon2id password hashing.
 - Require HTTPS whenever the backend is reachable beyond localhost.
+- Prefer a single-origin deployment so session cookies remain `SameSite=Lax`. If frontend and backend are split across origins, use `SameSite=None; Secure` and exact-origin CORS.
+- Enforce rate limits and quotas appropriate to free-tier resource limits.
+- Protect the notification dispatch endpoint with a shared secret.
 - Keep local AI communication behind the backend.
 - Do not send private application data to external AI services without explicit user consent.
 - Treat calendar feed tokens and notification topics as secrets.
@@ -537,6 +571,7 @@ If approved later, notifications should:
 | Data validation | Pydantic v2 |
 | Authentication | Session cookies + Argon2id |
 | Calendar export | ICS |
+| Notifications | ntfy or Telegram (free) |
 | Local AI runtime | Ollama |
 | AI model | Llama 3.2 |
 | Containerization | Docker Compose |
@@ -581,7 +616,7 @@ Supporting services:
 
 - Calendar export service (ICS generation).
 - Export service (JSON and CSV).
-- Notification dispatcher (future candidate).
+- Notification dispatcher for free channels.
 
 ## 5.3 Development Environment
 
@@ -595,7 +630,17 @@ The initial development environment:
 - PostgreSQL through Docker Compose.
 - Git for version control.
 
-Remote or mobile access, when enabled, must use a private tunnel such as Tailscale or an authenticated tunnel. The backend must not be exposed directly to the public internet.
+Remote or mobile access must use HTTPS. The backend must not be exposed directly to the public internet without TLS and authentication.
+
+### Deployment target
+
+ATLAS is a portfolio project and must remain deployable on free-tier infrastructure:
+
+- Prefer one backend service that also serves the built frontend, so cookies stay same-origin.
+- Use a free PostgreSQL provider with connection pooling.
+- Configure secrets through the host's environment variables, never in the repository.
+- Accept and document free-tier constraints such as cold starts and storage limits.
+- Use an external free scheduler, such as a scheduled CI job, for notifications if the host sleeps.
 
 The development setup should be documented so the project can be started consistently.
 
@@ -617,8 +662,9 @@ The database supports the following entities:
 10. Daily Reflections
 11. Commitment Settings
 12. Daily Outcomes
-13. Notification Log (future candidate)
-14. AI Proposals (Milestone 6)
+13. Notification Settings
+14. Notification Log
+15. AI Proposals (Milestone 6)
 
 ### Relationships
 
@@ -629,6 +675,7 @@ The database supports the following entities:
 - One daily plan contains many plan items.
 - A plan item references a task and stores a snapshot of its title and planned minutes.
 - One focus session belongs to a task and may contain many interruptions.
+- One user has one notification settings row and many notification log rows.
 
 ### Ownership and deletion rules
 
@@ -766,8 +813,9 @@ Deliverables:
 - JSON and CSV export.
 - Account deletion.
 - Authentication and isolation tests.
+- Free-tier deployment: one HTTPS service serving the built frontend, a free PostgreSQL provider, and environment-managed secrets.
 
-**Completion criteria:** Two accounts cannot see each other's data; export restores a complete account; a parked idea can be promoted to a project.
+**Completion criteria:** Two accounts cannot see each other's data on a public HTTPS demo; export restores a complete account; a parked idea can be promoted to a project.
 
 ## Milestone 4 – Focus and Review
 
@@ -788,9 +836,9 @@ Deliverables:
 
 **Completion criteria:** A user can run a task-linked session, see planned versus actual duration, and complete a daily reflection that feeds a weekly summary.
 
-## Milestone 5 – Calendar Export
+## Milestone 5 – Calendar and Notifications
 
-**Objective:** Make planned and due work visible in external calendars without two-way synchronization.
+**Objective:** Make planned and due work visible in external calendars and send free, deterministic reminders.
 
 Deliverables:
 
@@ -799,9 +847,15 @@ Deliverables:
 - Tokenized ICS feed.
 - Stable event identifiers and sequence handling.
 - Feed token rotation.
-- Tests.
+- Notification settings per account.
+- Free channel adapters: ntfy and Telegram.
+- Deterministic notification triggers.
+- Deduplication, quiet hours, and daily cap.
+- Secret-protected dispatch endpoint for external schedulers.
+- Notification log.
+- Tests with mocked outbound calls.
 
-**Completion criteria:** A generated calendar imports or subscribes successfully and updates when tasks change.
+**Completion criteria:** A generated calendar imports or subscribes successfully and updates when tasks change; a configured free notification channel receives a deterministic reminder exactly once.
 
 ## Milestone 6 – AI Integration
 
@@ -835,7 +889,6 @@ Deliverables:
 - Better error handling.
 - Data backup and recovery verification.
 - Documentation.
-- Optional notifications, if approved.
 - Final application review.
 
 **Completion criteria:** No critical known bugs; documented setup and recovery; tests pass.
@@ -855,7 +908,7 @@ The following must not be implemented unless explicitly approved later:
 - Automatic task scheduling.
 - Social features.
 - Excessive gamification. Bounded, opt-in momentum is in scope; public streaks, leaderboards, and loss-aversion mechanics are not.
-- Complex notification systems. Notifications remain a candidate.
+- Paid notification services. Free channels only.
 - Mobile native applications.
 - Two-way calendar synchronization.
 - Arbitrary-depth or nested subtasks.
@@ -888,6 +941,8 @@ The application will be considered successful when:
 19. Data can be exported as JSON and CSV.
 20. Tasks can be exported as an ICS calendar feed.
 21. AI proposals are validated and applied only after user approval.
+22. A free notification channel can be configured and receives deterministic reminders exactly once.
+23. A public HTTPS demo runs on free-tier services with at least two isolated accounts.
 
 ---
 
@@ -924,10 +979,10 @@ The following ideas may be evaluated after the core application is stable:
 - Intelligent workload recommendations.
 - Adaptive planning based on available time and energy.
 - Weekly and monthly reviews beyond the initial weekly summary.
-- Optional reminders and notifications.
 - Two-way calendar synchronization.
 - Deeper AI capabilities.
 - Shared workspaces, if multi-user collaboration is ever approved.
+- Email verification and password reset, if an email service is approved.
 
 These are potential extensions, not commitments for the initial release.
 
@@ -935,7 +990,7 @@ These are potential extensions, not commitments for the initial release.
 
 # 13. Document Status
 
-**Status:** Approved scope revision.
+**Status:** Approved scope revision (v1.2).
 
 This document establishes the product vision, technical direction, and development boundaries for ATLAS.
 
@@ -950,4 +1005,5 @@ Requirements may be refined as implementation progresses. Changes must be docume
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | Initial draft | Original SRS: single-user foundation, milestones M1–M5. |
-| 1.1 | 2026-12-10 | Owner-approved scope revision: multi-account authentication with isolated data; one-level optional subtasks; daily-plan history with snapshots; planned-duration focus sessions with a persistent floating timer; portfolio guard, workload warning, and opt-in momentum with freezes and rest days; Idea Inbox; JSON/CSV export; ICS calendar export; inline-only AI; milestones renumbered to M1–M7. Two-way calendar sync, nested subtasks, shared workspaces, and notifications remain out of scope or candidates. |
+| 1.1 | 2026-12-10 | Owner-approved scope revision: multi-account authentication with isolated data; one-level optional subtasks; daily-plan history with snapshots; planned-duration focus sessions with a persistent floating timer; portfolio guard, workload warning, and opt-in momentum with freezes and rest days; Idea Inbox; JSON/CSV export; ICS calendar export; inline-only AI; milestones renumbered to M1–M7. |
+| 1.2 | 2026-12-10 | Promoted notifications to a committed milestone (M5) using free channels (ntfy or Telegram) with a secret-protected dispatch endpoint; confirmed ICS-only calendar export; added free-tier multi-account portfolio deployment requirements, including single-origin preference, rate limits, and protection against prompt dispatch. No paid services are required. |

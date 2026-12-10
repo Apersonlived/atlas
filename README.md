@@ -11,12 +11,13 @@ Milestone 1 (Application Foundation) is in progress. The React and Python
 toolchains are scaffolded, but the API, database schema, and application UI are
 not implemented yet. Do not expect a working app.
 
-The approved scope (v1.1) is a multi-account application with isolated personal
+The approved scope (v1.2) is a multi-account application with isolated personal
 workspaces, daily planning, optional one-level subtasks, focus sessions, data
-export, ICS calendar export, and inline AI assistance. Authentication is
-implemented in Milestone 3; Milestone 1 uses a bootstrap account.
+export, ICS calendar export, free mobile notifications, and inline AI
+assistance. Authentication is implemented in Milestone 3; Milestone 1 uses a
+bootstrap account. The deployment target is a free-tier public portfolio demo.
 
-- `requirements.md` — product requirements (source of truth, v1.1).
+- `requirements.md` — product requirements (source of truth, v1.2).
 - `AGENTS.md` — engineering instructions and conventions.
 - `ROADMAP.md` — milestone roadmap and confirmed engineering decisions.
 
@@ -29,11 +30,12 @@ implemented in Milestone 3; Milestone 1 uses a bootstrap account.
 | Database | PostgreSQL + SQLAlchemy 2.0 + Alembic + psycopg 3 |
 | Authentication | Session cookies + Argon2id |
 | Calendar export | ICS |
+| Notifications | ntfy or Telegram (free) |
 | Infrastructure | Docker Compose for PostgreSQL |
 
-FastAPI and the React dev server run locally. Only PostgreSQL runs in Docker.
-If the app is later reached from a phone or calendar provider, use a private
-tunnel and HTTPS; never expose Uvicorn directly to the internet.
+FastAPI and the React dev server run locally. Only PostgreSQL runs in Docker
+during development. Any public deployment must use HTTPS, a single origin where
+possible, and never expose Uvicorn directly to the internet.
 
 ## Repository layout
 
