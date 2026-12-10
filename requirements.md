@@ -2,10 +2,13 @@
 
 **Project Name:** ATLAS  
 **Document Type:** Software Requirements Specification  
-**Version:** 1.0 – Initial Draft  
-**Project Type:** Personal Productivity and AI-Assisted Focus Management Web Application  
+**Version:** 1.1 – Scope Revision  
+**Revision Date:** 2026-12-10  
+**Project Type:** Multi-account Personal Productivity and AI-Assisted Focus Management Web Application  
 **Development Approach:** Incremental, milestone-based development  
-**Primary User:** Individual user (initially single-user)
+**Primary User:** Individual user; multi-account deployment with isolated personal workspaces
+
+> **Revision note (v1.1):** Owner-approved scope changes from 2026-12-10 are recorded here and supersede v1.0 where they conflict. See §14 Revision History. The changes include multi-account authentication, one-level optional subtasks, daily-plan history, planned-duration focus sessions, commitment guards with an opt-in momentum streak, an Idea Inbox, data export, and ICS calendar export.
 
 ---
 
@@ -25,7 +28,7 @@ The application aims to address common productivity challenges such as:
 - Having difficulty evaluating daily progress.
 - Feeling overwhelmed by large workloads or unclear priorities.
 
-ATLAS will combine traditional productivity management features with AI-assisted guidance to help users plan work, identify priorities, reflect on progress, and remain accountable.
+ATLAS combines traditional productivity management with bounded, contextual AI assistance to help users plan work, identify priorities, reflect on progress, and remain accountable.
 
 It should function as a practical personal working system rather than simply another task management application or conversational AI chatbot.
 
@@ -46,7 +49,9 @@ ATLAS should prioritize consistency and meaningful progress over productivity me
 
 ## 1.3 Target Users
 
-The initial version is intended for an individual who:
+ATLAS supports multiple accounts, each with an isolated personal workspace.
+
+Each account is intended for an individual who:
 
 - Manages multiple personal or professional projects.
 - Is learning new skills or developing a career.
@@ -54,7 +59,9 @@ The initial version is intended for an individual who:
 - Has difficulty maintaining focus and consistency.
 - Wants structured guidance without rigid productivity rules.
 
-The initial application will be designed for a single user. Multi-user support and authentication are outside the initial development scope.
+Data isolation is mandatory: an account must never read or modify another account's data.
+
+Shared workspaces, collaboration, roles, and team features remain outside the current scope.
 
 ## 1.4 Product Principles
 
@@ -65,8 +72,10 @@ ATLAS must follow these principles:
 - **Realistic productivity:** The application should accommodate low-energy days and changing circumstances.
 - **User control:** The user makes final decisions about priorities and plans.
 - **Accountability without punishment:** The system should encourage reflection without guilt or shame.
+- **Accountability with agency:** Guards and momentum mechanics are opt-in, bounded, and never punitive.
 - **Minimal distractions:** The interface should avoid unnecessary notifications, animations, and gamification.
 - **AI as an assistant:** AI should support decision-making, not replace user judgment.
+- **Local-first where practical:** Data and AI stay local unless an external service is explicitly approved.
 
 ---
 
@@ -78,12 +87,16 @@ ATLAS is planned to contain the following modules:
 
 1. Dashboard
 2. Project Management
-3. Task Management
-4. Daily Planning and Prioritization
-5. Focus Workspace
-6. Accountability and Progress Tracking
-7. AI Assistant
-8. Settings and Preferences
+3. Task Management (including optional one-level subtasks)
+4. Idea Inbox
+5. Daily Planning and Prioritization (with plan history)
+6. Focus Workspace
+7. Accountability, Momentum, and Review
+8. AI Assistant (inline actions)
+9. Calendar Export
+10. Accounts and Access
+11. Data Export and Backup
+12. Settings and Preferences
 
 These modules will be developed incrementally.
 
@@ -97,7 +110,8 @@ It must include:
 - Dashboard interface.
 - Project creation, viewing, updating, and deletion.
 - Task creation, viewing, updating, and deletion.
-- Project-task relationships.
+- Project-task relationships, including standalone tasks.
+- User-scoped data model (`users` table plus ownership columns) with a bootstrap account. The login interface is delivered in a later milestone.
 - PostgreSQL database integration.
 - FastAPI backend.
 - React frontend integration.
@@ -105,7 +119,7 @@ It must include:
 - Basic validation and error handling.
 - Automated tests and setup documentation.
 
-Daily planning, focus sessions, advanced analytics, and AI integration will be developed in later milestones.
+Milestone 1 does not include authentication UI, daily planning, subtasks, focus sessions, momentum, export, calendar integration, or AI integration.
 
 ---
 
@@ -123,16 +137,17 @@ Planned functionality:
 - Show task completion progress.
 - Provide quick access to project and task creation.
 - Highlight overdue tasks where applicable.
+- Show the portfolio guard status.
+- Show momentum status when momentum is enabled.
 - Provide a clear entry point into daily planning.
 
 The dashboard should remain simple and avoid overwhelming the user with excessive information.
 
 ### Future enhancements
 
-- Daily priority summary.
 - Current focus session.
 - Weekly progress overview.
-- AI-generated daily recommendations.
+- Contextual AI recommendations (Milestone 6).
 
 ## 3.2 Project Management
 
@@ -143,6 +158,7 @@ Each project should contain:
 | Field | Description |
 |---|---|
 | ID | Unique project identifier |
+| Owner | Account that owns the project |
 | Title | Project name |
 | Description | Project details and objectives |
 | Status | Planned, Active, On Hold, Completed, Archived |
@@ -155,7 +171,7 @@ Each project should contain:
 ### Functional requirements
 
 - Create a project.
-- View all projects.
+- View all projects owned by the current account.
 - View individual project details.
 - Edit project information.
 - Change project status.
@@ -163,6 +179,7 @@ Each project should contain:
 - Filter projects by status and priority.
 - View tasks associated with a project.
 - Track project progress based on associated tasks.
+- Apply the portfolio guard when creating a new Active project.
 
 ### Business rules
 
@@ -170,7 +187,9 @@ Each project should contain:
 - Project titles cannot be empty.
 - Projects should have a valid status and priority.
 - Deleting a project must not unexpectedly delete unrelated data.
-- The application must define and consistently apply a policy for tasks belonging to a deleted project.
+- Deleting a project sets the `project_id` of its tasks to `NULL` so they become standalone tasks.
+- Creating a new Active project while at the active-project limit requires the user to archive an existing project, set one to On Hold, or park the idea in the Idea Inbox first.
+- The active-project limit is configurable and defaults to three.
 
 ## 3.3 Task Management
 
@@ -181,13 +200,15 @@ Each task should contain:
 | Field | Description |
 |---|---|
 | ID | Unique task identifier |
-| Project ID | Associated project, optional for standalone tasks |
+| Owner | Account that owns the task |
+| Project ID | Associated project; optional for standalone tasks |
+| Parent Task ID | Optional parent task for a one-level subtask |
 | Title | Task name |
 | Description | Additional task details |
 | Status | Todo, In Progress, Completed |
 | Priority | Low, Medium, High |
 | Due Date | Optional deadline |
-| Estimated Duration | Optional estimated time |
+| Estimated Duration | Optional estimated time in minutes |
 | Created At | Creation timestamp |
 | Updated At | Last modification timestamp |
 | Completed At | Optional completion timestamp |
@@ -195,12 +216,14 @@ Each task should contain:
 ### Functional requirements
 
 - Create a task.
-- View all tasks.
+- View all tasks owned by the current account.
 - View task details.
 - Edit a task.
 - Delete a task with confirmation.
 - Change task status.
 - Assign a task to a project.
+- Create an optional one-level subtask.
+- View subtask progress on the parent task.
 - Filter tasks by status, priority, and project.
 - Sort tasks by due date, priority, or creation date.
 - Identify overdue tasks.
@@ -210,9 +233,14 @@ Each task should contain:
 
 - Every task must have a title.
 - A task may belong to a project or exist independently.
-- Completing a task should record its completion timestamp.
-- Reopening a completed task should update its completion state appropriately.
-- Task priority must be independent of project priority.
+- A task may have one parent task or no parent.
+- Subtasks are limited to one level: a subtask cannot itself have subtasks, and a parent cannot be turned into a subtask.
+- A subtask inherits its parent's project.
+- Completing a task records its completion timestamp.
+- Reopening a completed task clears its completion timestamp.
+- Parent completion is manual. The system must not silently complete a parent when all subtasks are done.
+- Task priority is independent of project priority.
+- When a task has subtasks, its displayed estimate is the sum of its subtasks' estimates and its own estimate is ignored for planning.
 
 ## 3.4 Daily Planning and Prioritization
 
@@ -220,12 +248,15 @@ Each task should contain:
 
 Planned functionality:
 
-- Select tasks for the day.
-- Identify the most important task.
-- Set a realistic daily workload.
-- Break larger tasks into smaller actions.
-- Review incomplete tasks from previous days.
+- Create or open a plan for a specific date.
+- Select tasks for the day from existing tasks.
+- Mark exactly one task as the most important task (MIT).
+- Set a realistic daily workload based on estimated durations.
+- Break larger tasks into smaller tasks or one-level subtasks.
+- Review and carry forward incomplete tasks from previous days.
 - Adjust daily plans when circumstances change.
+- Keep plan history: each date's plan is stored and past plans are read-only.
+- Snapshot task title and planned minutes in plan items so history stays meaningful if a task is renamed or deleted.
 
 ### AI-assisted functionality
 
@@ -237,7 +268,7 @@ The AI assistant may:
 - Break larger tasks into smaller steps.
 - Explain why a particular task may deserve attention.
 
-AI recommendations must remain optional and require user approval before changing saved plans.
+AI recommendations must remain optional and require user approval before changing saved plans. Daily planning itself must work without AI.
 
 ## 3.5 Focus Workspace
 
@@ -246,17 +277,21 @@ AI recommendations must remain optional and require user approval before changin
 Planned functionality:
 
 - Select a task to work on.
+- Optionally set a planned session duration.
 - Display the current task and its description.
 - Start, pause, resume, and finish a focus session.
-- Record focus session duration.
+- Record actual focus session duration, excluding pauses.
+- Persist the active session server-side so a page refresh does not lose it.
+- Provide a small floating timer that remains visible while the user works.
 - Allow users to record interruptions or distractions.
 - Provide a simple session summary.
+- Retain per-task data for later analysis: planned versus actual duration, interruption count, and completion.
 
-The initial focus system should not force users into a fixed Pomodoro schedule.
+The focus system must not force users into a fixed Pomodoro schedule.
 
-## 3.6 Accountability and Reflection
+## 3.6 Accountability, Momentum, and Reflection
 
-**Purpose:** Help users understand their work patterns and maintain consistency.
+**Purpose:** Help users understand their work patterns and maintain consistency without punishment.
 
 Planned functionality:
 
@@ -267,21 +302,42 @@ Planned functionality:
 - Review unfinished tasks.
 - View weekly progress.
 - Identify recurring obstacles.
+- Optional momentum tracking.
+- Portfolio guard and workload guard.
+
+### Momentum rules
+
+Momentum is opt-in and off by default.
+
+- A day counts as kept when the MIT is completed, the user explicitly declares a rest day, or a freeze token is applied.
+- Freeze tokens are earned at a rate of one per five completed planned tasks.
+- The freeze bank holds at most three tokens.
+- A freeze is applied automatically to a missed day and is shown quietly, never as a punishment or a red warning.
+- There is no public streak, leaderboard, or loss-aversion countdown.
+- The user may disable momentum at any time without losing historical outcomes.
+
+### Guards
+
+- **Portfolio guard (hard, narrow):** creating a new Active project at the active-project limit requires archiving, setting On Hold, or parking as an idea.
+- **Workload guard (soft):** when planned minutes exceed the day's capacity, the interface shows a non-blocking warning and suggests trimming the plan.
+- Guards must not block editing, completing, or deleting existing work.
 
 The system should encourage constructive reflection rather than judging the user's performance.
 
 ## 3.7 AI Assistant
 
-**Purpose:** Provide contextual assistance with planning, prioritization, task breakdown, and reflection.
+**Purpose:** Provide contextual assistance with planning, prioritization, task breakdown, and reflection through inline actions.
 
-The AI assistant should eventually understand relevant application context, including:
+AI appears as contextual actions inside existing screens. There is no general-purpose chat destination.
+
+The AI assistant should understand relevant application context, including:
 
 - Active projects.
 - Project objectives.
-- Existing tasks.
+- Existing tasks and subtasks.
 - Task priorities.
 - Deadlines.
-- Daily plans.
+- Daily plans and their history.
 - Previous reflections.
 - Focus session summaries.
 
@@ -290,7 +346,7 @@ The AI assistant should eventually understand relevant application context, incl
 1. Natural-language task creation proposals.
 2. Task breakdown and clarification.
 3. Daily planning recommendations.
-4. Priority suggestions.
+4. Priority suggestions with rationale.
 5. Project progress summaries.
 6. Reflection assistance.
 7. Identification of competing project commitments.
@@ -306,16 +362,100 @@ The AI assistant should eventually understand relevant application context, incl
 - AI should not invent task completion or progress.
 - AI should not shame users for missed deadlines.
 - AI should not encourage users to create unnecessary new projects.
+- AI must not be required for any core workflow.
 
 ### Local AI requirements
 
-The initial AI architecture should support local inference through Ollama.
+- The initial AI architecture supports local inference through Ollama.
+- The application communicates with the AI model through the FastAPI backend, never directly from the frontend.
+- The AI model must never receive unrestricted database access.
+- The backend remains responsible for data access, validation, permissions, and business logic.
+- The confirmed model is Llama 3.2.
 
-The application should communicate with the AI model through the FastAPI backend rather than directly from the frontend.
+## 3.8 Accounts and Access
 
-The AI model must never receive unrestricted database access.
+**Purpose:** Protect each personal workspace and keep accounts isolated.
 
-The backend must remain responsible for data access, validation, permissions, and business logic.
+Planned functionality:
+
+- Register an account.
+- Log in and log out.
+- View the current account.
+- Delete an account and its owned data.
+- Reset a password through a local command-line operation.
+
+### Rules
+
+- Passwords are hashed with Argon2id.
+- Sessions use HttpOnly, SameSite cookies.
+- Every data query is scoped to the current account.
+- Unauthenticated requests receive `401`.
+- Access to another account's resources is denied without revealing existence.
+- Login attempts are rate-limited.
+- There are no shared workspaces, roles, or invitations in the current scope.
+- Account deletion is destructive and requires explicit confirmation.
+
+## 3.9 Idea Inbox
+
+**Purpose:** Capture new project ideas without abandoning current work.
+
+Planned functionality:
+
+- Capture an idea with a title and an optional note.
+- List parked ideas.
+- Keep an idea parked indefinitely.
+- Promote an idea into a project.
+- Discard an idea.
+- Retain discarded ideas for history until explicitly purged.
+
+### Rules
+
+- Only a title is required.
+- Promotion creates a project and links it to the idea.
+- The Idea Inbox must work without AI.
+
+## 3.10 Data Export and Backup
+
+**Purpose:** Give the user ownership of their data and a recovery path.
+
+Planned functionality:
+
+- Export all owned data as a JSON bundle.
+- Export per-entity CSV files.
+- Include a schema version and export timestamp.
+- Restrict export to the current account.
+- Export deterministically, without AI.
+
+## 3.11 Calendar Export
+
+**Purpose:** Make planned and due work visible in the user's calendar.
+
+Planned functionality:
+
+- Export tasks and planned work as an ICS file.
+- Provide a tokenized ICS feed URL for calendar subscription.
+- Use stable event identifiers and increment the sequence on updates.
+- Represent due dates and planned dates as calendar events.
+- Allow the user to revoke and regenerate the feed token.
+
+### Rules
+
+- ICS export is deterministic.
+- The feed token is a secret and must never be exposed in logs or the frontend bundle.
+- Two-way calendar synchronization is not part of the current scope.
+
+## 3.12 Notifications (Future Candidate)
+
+**Status:** Candidate, not committed.
+
+If approved later, notifications should:
+
+- Use a free, open-source or free-tier channel such as ntfy or Telegram.
+- Send deterministic triggers only, such as a missing daily plan or a due-today task.
+- Deduplicate per account, event, and day.
+- Respect quiet hours.
+- Send minimal content so a public channel does not leak task details.
+- Require authentication and a deliberate deployment decision before mobile access.
 
 ---
 
@@ -325,8 +465,9 @@ The backend must remain responsible for data access, validation, permissions, an
 
 - The application should load its primary interface without unnecessary delays.
 - API requests should be reasonably responsive for normal personal workloads.
-- Database queries should be efficient.
+- Database queries should be efficient and scoped to the current account.
 - AI response time should be communicated clearly when local inference is slow.
+- AI must never be on the critical path of a core workflow.
 
 ## 4.2 Usability
 
@@ -335,6 +476,7 @@ The backend must remain responsible for data access, validation, permissions, an
 - Forms should provide clear validation messages.
 - Empty states should explain what the user can do next.
 - The application should be responsive across desktop and mobile screen sizes.
+- Daily planning and the focus timer should remain usable on a phone-sized screen.
 
 ## 4.3 Reliability
 
@@ -342,7 +484,9 @@ The backend must remain responsible for data access, validation, permissions, an
 - Backend errors should be handled gracefully.
 - Invalid requests should return meaningful error responses.
 - Application failures should not silently discard user data.
+- An active focus session should survive a page refresh.
 - Database migrations should be version-controlled.
+- Authentication sessions should expire predictably and be revocable.
 
 ## 4.4 Maintainability
 
@@ -352,6 +496,7 @@ The backend must remain responsible for data access, validation, permissions, an
 - Include appropriate documentation.
 - Write automated tests for important functionality.
 - Avoid unnecessary architectural complexity.
+- Keep AI code isolated behind a service boundary.
 
 ## 4.5 Privacy and Security
 
@@ -359,16 +504,18 @@ The backend must remain responsible for data access, validation, permissions, an
 - Never expose secrets in frontend code.
 - Validate and sanitize user input.
 - Avoid logging sensitive information.
+- Enforce per-account data isolation on every query.
+- Use HttpOnly cookies and Argon2id password hashing.
+- Require HTTPS whenever the backend is reachable beyond localhost.
 - Keep local AI communication behind the backend.
 - Do not send private application data to external AI services without explicit user consent.
+- Treat calendar feed tokens and notification topics as secrets.
 
 ## 4.6 Cost
 
-The application must prioritize free and open-source technologies.
-
-There must be no mandatory paid API, subscription, or commercial service dependency.
-
-External hosted AI models may be used for development assistance, but the ATLAS application itself should be designed around local AI inference.
+- The application must prioritize free and open-source technologies.
+- There must be no mandatory paid API, subscription, or commercial service dependency.
+- External hosted AI models may be used for development assistance, but the application itself is designed around local AI inference.
 
 ---
 
@@ -381,33 +528,38 @@ External hosted AI models may be used for development assistance, but the ATLAS 
 | Frontend | React |
 | Language | TypeScript |
 | Frontend tooling | Vite |
+| Frontend package manager | pnpm |
 | Backend | Python |
 | Backend framework | FastAPI |
 | Database | PostgreSQL |
 | ORM | SQLAlchemy 2.0 |
 | Database migrations | Alembic |
 | Data validation | Pydantic v2 |
+| Authentication | Session cookies + Argon2id |
+| Calendar export | ICS |
 | Local AI runtime | Ollama |
-| AI model | To be evaluated |
+| AI model | Llama 3.2 |
 | Containerization | Docker Compose |
-| API testing | Postman or equivalent |
+| API testing | pytest + httpx |
 | Version control | Git |
 
 ## 5.2 Architecture
 
-ATLAS will initially use a modular monolithic architecture.
+ATLAS uses a modular monolithic architecture.
 
 The frontend communicates with the FastAPI backend through REST APIs.
 
 The backend communicates with PostgreSQL for persistent data storage.
 
-In later milestones, the backend will communicate with Ollama for AI inference.
+Authentication is enforced at the backend boundary. Every query is scoped to the authenticated account.
+
+In later milestones, the backend communicates with Ollama for AI inference.
 
 ### High-level architecture
 
 React + TypeScript Frontend  
 ↓  
-FastAPI Backend  
+FastAPI Backend (authentication + authorization)  
 ↓  
 Application Services and Business Logic  
 ↓  
@@ -425,6 +577,12 @@ Ollama
 ↓  
 Local Language Model
 
+Supporting services:
+
+- Calendar export service (ICS generation).
+- Export service (JSON and CSV).
+- Notification dispatcher (future candidate).
+
 ## 5.3 Development Environment
 
 The initial development environment:
@@ -432,10 +590,12 @@ The initial development environment:
 - Windows operating system.
 - Visual Studio Code or OpenCode Desktop.
 - Python virtual environment.
-- Node.js and npm.
+- Node.js and pnpm.
 - Docker Desktop.
 - PostgreSQL through Docker Compose.
 - Git for version control.
+
+Remote or mobile access, when enabled, must use a private tunnel such as Tailscale or an authenticated tunnel. The backend must not be exposed directly to the public internet.
 
 The development setup should be documented so the project can be started consistently.
 
@@ -443,26 +603,52 @@ The development setup should be documented so the project can be started consist
 
 # 6. Data Requirements
 
-The initial database should support the following primary entities:
+The database supports the following entities:
 
-1. Projects
-2. Tasks
+1. Users
+2. Sessions
+3. Projects
+4. Tasks
+5. Ideas
+6. Daily Plans
+7. Daily Plan Items
+8. Focus Sessions
+9. Focus Interruptions
+10. Daily Reflections
+11. Commitment Settings
+12. Daily Outcomes
+13. Notification Log (future candidate)
+14. AI Proposals (Milestone 6)
 
-Future entities may include:
+### Relationships
 
-3. Daily Plans
-4. Focus Sessions
-5. Daily Reflections
-6. Task Subtasks
-7. AI Interaction History
+- One user owns many projects, tasks, ideas, plans, focus sessions, reflections, and outcomes.
+- One project contains many tasks.
+- A task may belong to one project or exist independently.
+- A task may have one parent task and many subtasks, limited to one level.
+- One daily plan contains many plan items.
+- A plan item references a task and stores a snapshot of its title and planned minutes.
+- One focus session belongs to a task and may contain many interruptions.
 
-### Initial relationships
+### Ownership and deletion rules
 
-- One project can contain multiple tasks.
-- A task may belong to one project.
-- A task may also exist independently of a project.
+- Every user-owned row carries `user_id`.
+- Deleting an account deletes its owned data.
+- Deleting a project sets `tasks.project_id` to `NULL`.
+- Deleting a parent task cascades to its subtasks.
+- Deleting a task sets `daily_plan_items.task_id` to `NULL` while preserving the snapshot fields.
 
-Database design should support future expansion without prematurely implementing every planned entity.
+### Derived data
+
+The following are computed, not stored:
+
+- Project progress.
+- Overdue status.
+- Daily workload totals.
+- Weekly completion counts.
+- Momentum state, derived from daily outcomes and the freeze ledger.
+
+Database design should support future expansion without prematurely implementing unapproved entities.
 
 ---
 
@@ -480,6 +666,7 @@ The visual experience should prioritize:
 - Simple navigation.
 - Useful visual indicators.
 - Minimal decorative elements.
+- Calm, non-punitive feedback.
 
 ## 7.2 Primary Navigation
 
@@ -488,11 +675,15 @@ The planned navigation structure:
 - Dashboard
 - Projects
 - Tasks
+- Inbox
 - Daily Plan
 - Focus
 - Reflections
-- AI Assistant
+- Calendar
 - Settings
+- Account
+
+AI is accessed through inline actions, not a navigation destination.
 
 Features not implemented yet should not be presented as fully functional.
 
@@ -505,6 +696,8 @@ The dashboard should eventually include:
 - Active project overview.
 - Tasks requiring attention.
 - Progress overview.
+- Portfolio guard status.
+- Momentum status when enabled.
 - Quick action buttons.
 
 The first milestone may use a simplified version of this layout.
@@ -515,7 +708,7 @@ The first milestone may use a simplified version of this layout.
 
 ## Milestone 1 – Application Foundation
 
-**Objective:** Build a functional application for managing projects and tasks.
+**Objective:** Build a functional application for managing projects and tasks on a user-scoped foundation.
 
 Deliverables:
 
@@ -526,47 +719,93 @@ Deliverables:
 - PostgreSQL Docker configuration.
 - FastAPI application.
 - Database connectivity.
-- SQLAlchemy models.
+- SQLAlchemy models for users, projects, and tasks.
 - Alembic migrations.
+- User-scoped ownership columns and a bootstrap account.
 - Project CRUD APIs.
 - Task CRUD APIs.
 - Frontend integration.
 - Basic automated tests.
 - Setup documentation.
 
-**Completion criteria:**
+**Completion criteria:** A user can create, view, update, and delete projects and tasks through the frontend, with changes persisted in PostgreSQL and every row owned by an account.
 
-A user can create, view, update, and delete projects and tasks through the frontend, with changes persisted in PostgreSQL.
+## Milestone 2 – Planning, Subtasks, and Commitment Guard
 
-## Milestone 2 – Planning and Prioritization
-
-**Objective:** Introduce structured daily planning.
+**Objective:** Introduce structured daily planning with history, optional subtasks, and commitment mechanics.
 
 Deliverables:
 
+- Daily plan and plan item models with snapshots.
 - Daily planning interface.
 - Daily task selection.
-- Priority management.
-- Task breakdown.
+- Most important task selection.
 - Daily workload overview.
 - Carry-forward handling for incomplete tasks.
+- One-level optional subtasks.
+- Portfolio guard.
+- Workload warning.
+- Opt-in momentum streak with freeze tokens and rest days.
+- Tests.
 
-## Milestone 3 – Focus and Accountability
+**Completion criteria:** A user can plan a day with one MIT, carry unfinished work forward, add subtasks to a task, and create Active projects only within the configured portfolio limit.
 
-**Objective:** Help users work consistently and understand their progress.
+## Milestone 3 – Accounts, Idea Inbox, and Export
+
+**Objective:** Secure multi-account access, capture ideas, and give users ownership of their data.
+
+Deliverables:
+
+- Registration, login, logout, and current-account endpoints.
+- Session cookies and Argon2id hashing.
+- Per-account data isolation.
+- Protected API routes.
+- Login and registration interface.
+- Idea Inbox.
+- Idea promotion to projects.
+- JSON and CSV export.
+- Account deletion.
+- Authentication and isolation tests.
+
+**Completion criteria:** Two accounts cannot see each other's data; export restores a complete account; a parked idea can be promoted to a project.
+
+## Milestone 4 – Focus and Review
+
+**Objective:** Help users execute work and reflect constructively.
 
 Deliverables:
 
 - Focus workspace.
-- Focus session tracking.
+- Planned-duration focus sessions.
+- Server-persisted active session.
+- Floating timer.
+- Pause, resume, and finish behavior.
 - Interruption recording.
 - Daily reflections.
 - Weekly progress summaries.
-- Basic productivity insights.
+- Basic deterministic insights.
+- Tests.
 
-## Milestone 4 – AI Integration
+**Completion criteria:** A user can run a task-linked session, see planned versus actual duration, and complete a daily reflection that feeds a weekly summary.
 
-**Objective:** Introduce contextual AI assistance.
+## Milestone 5 – Calendar Export
+
+**Objective:** Make planned and due work visible in external calendars without two-way synchronization.
+
+Deliverables:
+
+- ICS generation.
+- ICS file download.
+- Tokenized ICS feed.
+- Stable event identifiers and sequence handling.
+- Feed token rotation.
+- Tests.
+
+**Completion criteria:** A generated calendar imports or subscribes successfully and updates when tasks change.
+
+## Milestone 6 – AI Integration
+
+**Objective:** Introduce contextual, inline AI assistance with explicit approval.
 
 Deliverables:
 
@@ -576,10 +815,15 @@ Deliverables:
 - Natural-language task proposals.
 - Task breakdown assistance.
 - Daily planning recommendations.
+- Priority rationale.
+- Reflection assistance.
 - User confirmation workflow.
 - AI error handling and response validation.
+- Mocked AI tests.
 
-## Milestone 5 – Refinement
+**Completion criteria:** AI produces validated proposals only; the user approves each change; no automated data mutation occurs; core workflows still work without AI.
+
+## Milestone 7 – Refinement
 
 **Objective:** Improve usability, reliability, and overall experience.
 
@@ -589,18 +833,20 @@ Deliverables:
 - Performance improvements.
 - Additional tests.
 - Better error handling.
-- Data backup and recovery considerations.
+- Data backup and recovery verification.
 - Documentation.
+- Optional notifications, if approved.
 - Final application review.
+
+**Completion criteria:** No critical known bugs; documented setup and recovery; tests pass.
 
 ---
 
 # 9. Out of Scope for Initial Development
 
-The following should not be implemented during Milestone 1 unless explicitly approved later:
+The following must not be implemented unless explicitly approved later:
 
-- Multi-user authentication.
-- User registration and account management.
+- Shared workspaces, roles, invitations, and team collaboration.
 - Cloud synchronization.
 - Paid AI API integrations.
 - Microservices architecture.
@@ -608,18 +854,18 @@ The following should not be implemented during Milestone 1 unless explicitly app
 - Autonomous AI database modification.
 - Automatic task scheduling.
 - Social features.
-- Team collaboration.
-- Excessive gamification.
-- Complex notification systems.
+- Excessive gamification. Bounded, opt-in momentum is in scope; public streaks, leaderboards, and loss-aversion mechanics are not.
+- Complex notification systems. Notifications remain a candidate.
 - Mobile native applications.
-
-These exclusions help keep the initial development focused and achievable.
+- Two-way calendar synchronization.
+- Arbitrary-depth or nested subtasks.
+- Email-based password reset. Use a local command-line reset instead.
 
 ---
 
 # 10. Acceptance Criteria
 
-The initial application will be considered successful when:
+The application will be considered successful when:
 
 1. The frontend starts successfully.
 2. The FastAPI backend starts successfully.
@@ -634,6 +880,14 @@ The initial application will be considered successful when:
 11. API endpoints have appropriate tests.
 12. The application can be set up using documented instructions.
 13. No mandatory paid service is required.
+14. Every data row is scoped to an account.
+15. Two accounts cannot access each other's data.
+16. Optional one-level subtasks work and parent progress is visible.
+17. A daily plan can be created with one MIT and carried forward with history preserved.
+18. The portfolio guard and workload warning behave as specified.
+19. Data can be exported as JSON and CSV.
+20. Tasks can be exported as an ICS calendar feed.
+21. AI proposals are validated and applied only after user approval.
 
 ---
 
@@ -653,11 +907,12 @@ They must follow these rules:
 8. Do not introduce architectural complexity without justification.
 9. Use Alembic for database schema migrations.
 10. Keep business logic in the backend.
-11. Validate all AI-generated structured outputs.
-12. Never allow AI models unrestricted database access.
-13. Run relevant tests after implementation.
-14. Report modified files, implementation details, test results, and known limitations.
-15. Do not claim a feature is complete unless it has been verified.
+11. Scope every data access to the authenticated account.
+12. Validate all AI-generated structured outputs.
+13. Never allow AI models unrestricted database access.
+14. Run relevant tests after implementation.
+15. Report modified files, implementation details, test results, and known limitations.
+16. Do not claim a feature is complete unless it has been verified.
 
 ---
 
@@ -667,14 +922,12 @@ The following ideas may be evaluated after the core application is stable:
 
 - Personal productivity pattern analysis.
 - Intelligent workload recommendations.
-- Project commitment management.
-- A structured inbox for new ideas.
-- Weekly and monthly reviews.
 - Adaptive planning based on available time and energy.
-- Calendar integration.
-- Optional reminders.
-- Export and backup functionality.
-- More advanced local AI capabilities.
+- Weekly and monthly reviews beyond the initial weekly summary.
+- Optional reminders and notifications.
+- Two-way calendar synchronization.
+- Deeper AI capabilities.
+- Shared workspaces, if multi-user collaboration is ever approved.
 
 These are potential extensions, not commitments for the initial release.
 
@@ -682,10 +935,19 @@ These are potential extensions, not commitments for the initial release.
 
 # 13. Document Status
 
-**Status:** Initial requirements draft.
+**Status:** Approved scope revision.
 
-This document establishes the initial product vision, technical direction, and development boundaries for ATLAS.
+This document establishes the product vision, technical direction, and development boundaries for ATLAS.
 
-Requirements may be refined as implementation progresses. Changes should be documented rather than introduced implicitly during development.
+Requirements may be refined as implementation progresses. Changes must be documented rather than introduced implicitly during development.
 
-**Primary development objective:** Build a reliable, useful personal productivity system incrementally, starting with a working project and task management foundation.
+**Primary development objective:** Build a reliable, useful personal productivity system incrementally, starting with a working, account-scoped project and task management foundation.
+
+---
+
+# 14. Revision History
+
+| Version | Date | Change |
+|---|---|---|
+| 1.0 | Initial draft | Original SRS: single-user foundation, milestones M1–M5. |
+| 1.1 | 2026-12-10 | Owner-approved scope revision: multi-account authentication with isolated data; one-level optional subtasks; daily-plan history with snapshots; planned-duration focus sessions with a persistent floating timer; portfolio guard, workload warning, and opt-in momentum with freezes and rest days; Idea Inbox; JSON/CSV export; ICS calendar export; inline-only AI; milestones renumbered to M1–M7. Two-way calendar sync, nested subtasks, shared workspaces, and notifications remain out of scope or candidates. |

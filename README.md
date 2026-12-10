@@ -1,9 +1,9 @@
 # ATLAS
 
-ATLAS is a single-user personal productivity, focus, and accountability web
-application. It helps you define goals, organize them into projects, break the
-work into tasks, decide what to do next, and review your progress without
-punishment or unnecessary complexity.
+ATLAS is a multi-account personal productivity, focus, and accountability web
+application with isolated workspaces. It helps you define goals, organize them
+into projects, break the work into tasks, decide what to do next, and review
+your progress without punishment or unnecessary complexity.
 
 ## Project status
 
@@ -11,7 +11,12 @@ Milestone 1 (Application Foundation) is in progress. The React and Python
 toolchains are scaffolded, but the API, database schema, and application UI are
 not implemented yet. Do not expect a working app.
 
-- `requirements.md` — product requirements (source of truth).
+The approved scope (v1.1) is a multi-account application with isolated personal
+workspaces, daily planning, optional one-level subtasks, focus sessions, data
+export, ICS calendar export, and inline AI assistance. Authentication is
+implemented in Milestone 3; Milestone 1 uses a bootstrap account.
+
+- `requirements.md` — product requirements (source of truth, v1.1).
 - `AGENTS.md` — engineering instructions and conventions.
 - `ROADMAP.md` — milestone roadmap and confirmed engineering decisions.
 
@@ -22,10 +27,13 @@ not implemented yet. Do not expect a working app.
 | Frontend | React + TypeScript + Vite (pnpm) |
 | Backend | Python + FastAPI + Pydantic v2 |
 | Database | PostgreSQL + SQLAlchemy 2.0 + Alembic + psycopg 3 |
+| Authentication | Session cookies + Argon2id |
+| Calendar export | ICS |
 | Infrastructure | Docker Compose for PostgreSQL |
 
-FastAPI and the React dev server run locally. Only PostgreSQL runs in Docker
-during Milestone 1.
+FastAPI and the React dev server run locally. Only PostgreSQL runs in Docker.
+If the app is later reached from a phone or calendar provider, use a private
+tunnel and HTTPS; never expose Uvicorn directly to the internet.
 
 ## Repository layout
 
@@ -108,8 +116,9 @@ These become available as Milestone 1 lands:
 
 - API routes (`/projects`, `/tasks`, `/health`), migrations, and the dashboard.
 - Project and task CRUD in the UI.
-- Daily planning, focus sessions, reflections, and AI assistance (later
-  milestones).
+- Login and registration (Milestone 3).
+- Daily planning, subtasks, focus sessions, reflections, momentum, export,
+  calendar, notifications, and AI assistance (later milestones).
 
 ## Verification
 

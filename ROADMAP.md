@@ -1,85 +1,99 @@
 # ATLAS Implementation Roadmap
 
-**Status:** Approved — owner-confirmed 2026-12-05 (see §5).  
-**Product source of truth:** `requirements.md` (ATLAS SRS, v1.0 Initial Draft).  
+**Status:** Approved — v2, owner-confirmed 2026-12-10.  
+**Product source of truth:** `requirements.md` (ATLAS SRS v1.1, Scope Revision).  
 **Engineering conventions:** `AGENTS.md`.  
-**Scope:** Single developer, Windows, incremental delivery, modular monolith.  
-**Non-goals:** Microservices, premature agent orchestration, multi-user authentication in the initial milestones, paid services, mobile native apps.
+**Scope:** Single developer, Windows, incremental delivery, modular monolith, multi-account with isolated data.  
+**Non-goals:** Microservices, premature agent orchestration, shared workspaces, paid services, mobile native apps, two-way calendar sync.
 
 > This roadmap is a planning document. It does not approve new product requirements. Where this roadmap and `requirements.md` disagree, `requirements.md` wins.
->
-> The engineering decisions in §5 were approved by the owner on 2026-12-05. Changing any of them requires an explicit owner decision and an update to this file.
 
 ---
 
-## 1. Requirements Alignment
+## 1. Requirements alignment
 
-The SRS already defines five milestones. This roadmap uses those as the committed backbone and maps the owner's candidate milestones into them.
+`requirements.md` v1.1 defines seven milestones. This roadmap follows that sequence. The 2026-12-10 revision added multi-account authentication, subtasks, plan history, planned-duration focus sessions, commitment guards, momentum, the Idea Inbox, export, and ICS calendar export.
 
-| Roadmap milestone | SRS coverage | Status |
+| Milestone | SRS coverage | Status |
 |---|---|---|
-| M1 — Application Foundation | SRS Milestone 1 | Confirmed |
-| M2 — Daily Planning and Prioritization | SRS Milestone 2 | Confirmed |
-| M3 — Focus and Accountability | SRS Milestone 3 | Confirmed; delivered in phases 3A and 3B |
-| M4 — Local AI Integration and AI-Assisted Planning | SRS Milestone 4 | Confirmed; delivered in phases 4A and 4B |
-| M5 — Refinement and Reliability | SRS Milestone 5 | Confirmed |
+| M1 — Application Foundation | SRS M1 | Committed |
+| M2 — Planning, Subtasks, Commitment Guard | SRS M2 | Committed |
+| M3 — Accounts, Idea Inbox, Export | SRS M3 | Committed |
+| M4 — Focus and Review | SRS M4 | Committed |
+| M5 — Calendar Export | SRS M5 | Committed |
+| M6 — AI Integration (inline) | SRS M6 | Committed |
+| M7 — Refinement | SRS M7 | Committed |
 
-### Candidate milestones compared with the SRS
+### Candidate items (not approved)
 
-| Candidate | SRS comparison | Roadmap treatment |
-|---|---|---|
-| Improved project and task management | The SRS includes project/task fields, filters, sorting, overdue identification, progress tracking, and a deletion policy. M1 delivers core CRUD and dashboard highlights. Advanced management is not a separate SRS milestone. | Candidate backlog. Requires approval before becoming a milestone. Some items may be folded into M2 or M5. |
-| Daily planning and prioritization | SRS Milestone 2. | Committed as M2. |
-| Focus sessions | SRS Milestone 3 includes a focus workspace and session tracking. | Committed as M3, phase 3A. |
-| Accountability and reflection | SRS Milestone 3 includes daily reflection and weekly progress. | Committed as M3, phase 3B. |
-| AI-assisted task breakdown and planning | SRS Milestone 4 includes task breakdown, planning recommendations, and a confirmation workflow. | Committed as M4, phase 4B. |
-| Local AI integration using Ollama | SRS Milestone 4 includes Ollama and an AI service layer. | Committed as M4, phase 4A. |
-| AI-powered progress analysis | SRS M3 includes basic productivity insights; the SRS future considerations mention pattern analysis and workload recommendations. Full AI-powered analysis is not an approved M4 deliverable. | Candidate backlog. Requires approval; likely after M4. |
-
-**Important:** Candidate backlog items are not approved requirements. Do not implement them without explicit owner approval and a documented SRS update if they become committed.
+| Candidate | Status |
+|---|---|
+| Mobile notifications (ntfy/Telegram) | Candidate; see §6 for execution guidance |
+| Two-way calendar sync | Candidate; current scope is ICS only |
+| Personal productivity pattern analysis | Candidate after M6 |
+| Monthly reviews | Candidate; weekly review ships in M4 |
+| Adaptive planning based on energy | Candidate; requires energy data |
+| Shared workspaces / collaboration | Out of scope; requires explicit approval |
+| Deeper AI capabilities | Candidate after M6 |
 
 ---
 
-## 2. Roadmap at a Glance
+## 2. Roadmap at a glance
 
 | Milestone | Goal | Primary outcome | Depends on |
 |---|---|---|---|
-| M1 | Application Foundation | A working React + FastAPI + PostgreSQL app with project/task CRUD, dashboard, navigation, migrations, tests, and setup docs | Requirements and AGENTS.md |
-| M2 | Daily Planning and Prioritization | A daily plan with selected tasks, priorities, workload view, and carry-forward | M1 |
-| M3 | Focus and Accountability | Focus sessions, reflection, and basic progress insight | M1; M2 helpful |
-| M4 | Local AI Integration and AI-Assisted Planning | Local Ollama-assisted proposals with user approval and backend validation | M1–M3; Ollama installed |
-| M5 | Refinement and Reliability | A polished, reliable, well-tested application with complete documentation | M1–M4 |
+| M1 | Foundation | Account-scoped React + FastAPI + PostgreSQL app with project/task CRUD | Decisions, toolchain |
+| M2 | Planning | Daily plans with history, subtasks, guards, momentum | M1 |
+| M3 | Accounts and ownership | Multi-account login, isolation, Idea Inbox, export | M2 |
+| M4 | Execution and reflection | Planned-duration focus sessions, interruptions, weekly review | M1–M3 |
+| M5 | Calendar visibility | ICS export and tokenized feed | M1–M3 |
+| M6 | AI assistance | Inline, validated proposals with approval | M1–M5, Ollama |
+| M7 | Refinement | Reliability, performance, backup, polish | M1–M6 |
 
-**Delivery rule:** Complete and verify one milestone before starting the next. For a solo developer, sequential delivery is safer than parallel milestone work.
+**Delivery rule:** Finish and verify one milestone before starting the next. For a solo developer, sequential delivery is the only safe option.
 
 ---
 
-## 3. Cross-Milestone Principles
+## 3. Cross-milestone principles
 
-- **Vertical slices:** For each feature, implement database → backend → API → frontend → tests.
-- **One logical feature at a time:** Keep changes reviewable and reversible.
-- **No big-bang rewrite:** Build the new stack alongside the legacy prototype. Do not delete the prototype without explicit approval.
-- **Git discipline:** Commit after each verified task. Do not leave large uncommitted changes.
-- **Tests before “done”:** A feature is not complete until its relevant tests and manual checks pass.
-- **Documentation only when required:** Keep the root README and setup instructions current. Do not create extra documentation files.
-- **No microservices:** One FastAPI backend, one React frontend, one PostgreSQL database.
-- **No premature agent orchestration:** AI is a later milestone and must not shape M1 architecture beyond a clean service boundary.
-- **Local-first AI:** Ollama and Llama 3.2 are future M4 components. No paid AI APIs.
-- **Scope control:** If a request is not in the SRS, flag it and ask before implementing.
+- **Vertical slices:** database → backend → API → frontend → tests.
+- **One logical feature at a time.**
+- **No big-bang rewrite.** Keep the legacy ANCHOR prototype untouched.
+- **Commit after each verified task.**
+- **Tests before “done”.**
+- **Documentation only when required.** Keep `README.md` and the SRS current.
+- **No microservices.**
+- **AI is last.** No AI before M6; no AI on the critical path.
+- **Local-first.** Ollama, local PostgreSQL, no paid services.
+- **Account scoping is non-negotiable.** Every query filters by the authenticated account once auth lands.
+- **Scope control:** if a request is not in the SRS, flag it and ask.
 
-### Confirmed technical decisions
+### Confirmed decisions (2026-12-10)
 
-Owner-confirmed on 2026-12-05. These are engineering conventions from `AGENTS.md`, not new product requirements:
-
-- Frontend: React + TypeScript + Vite, using the existing pnpm toolchain.
-- Backend: Python + FastAPI + Pydantic v2.
-- Database: PostgreSQL + SQLAlchemy 2.0 + Alembic + psycopg 3.
-- DB style: async SQLAlchemy with psycopg 3 (`postgresql+psycopg://`). Do not mix sync and async.
-- Local ports: backend `8000`, frontend `5173`, PostgreSQL `5432`.
-- PostgreSQL runs in Docker Compose; FastAPI and React run locally.
-- Project deletion policy: `ON DELETE SET NULL` for `tasks.project_id` (tasks become standalone), with UI confirmation.
-- M2 task breakdown: manual breakdown into smaller standalone tasks. No subtask model without separate approval.
-- Testing: pytest + httpx for backend; Vitest + React Testing Library for frontend.
+| Decision | Confirmed value |
+|---|---|
+| Deployment model | Multi-account with isolated personal workspaces |
+| Authentication | Session cookies + Argon2id; login UI in M3 |
+| M1 schema | `users`, `sessions`, `projects`, `tasks`; bootstrap account; no login UI |
+| Calendar | ICS export + tokenized feed only; no two-way sync |
+| Milestone order | Planning first; auth before any network exposure |
+| Subtasks | Optional, one level only |
+| Task breakdown in M2 | Smaller tasks or one-level subtasks; no nested trees |
+| Plan storage | `daily_plans` + `daily_plan_items` with title/minute snapshots; past plans read-only |
+| Carry-forward | Creates new items; never mutates history |
+| MIT | Exactly one per plan |
+| Portfolio guard | Hard block on new Active projects beyond limit (default 3); archive/hold/park alternatives |
+| Workload guard | Soft warning; never blocks |
+| Momentum | Opt-in; day kept if MIT done, rest day declared, or freeze applied |
+| Freeze tokens | +1 per 5 completed planned tasks; bank cap 3; auto-applied |
+| Focus sessions | Planned duration, task link, pauses, server-persisted active session, floating timer |
+| Export | JSON bundle + per-entity CSV; M3 |
+| AI surface | Inline actions only; no chat page; proposals require approval |
+| Notifications | Candidate only; ntfy/Telegram if approved later |
+| DB style | Async SQLAlchemy + psycopg 3 |
+| Project deletion | `ON DELETE SET NULL` for tasks |
+| Package manager | pnpm |
+| Ports | Backend 8000, frontend 5173, PostgreSQL 5432 |
 
 ---
 
@@ -87,708 +101,613 @@ Owner-confirmed on 2026-12-05. These are engineering conventions from `AGENTS.md
 
 ## Goal
 
-Build a functional application foundation: a React application shell with navigation and a simplified dashboard, a FastAPI backend, PostgreSQL persistence, project and task CRUD, Alembic migrations, basic validation and error handling, automated tests, and setup documentation.
+Build a functional, account-scoped foundation: React shell, dashboard, project/task CRUD, PostgreSQL persistence, FastAPI backend, Alembic migrations, tests, and setup documentation.
 
-**M1 completion criterion (SRS):** A user can create, view, update, and delete projects and tasks through the frontend, with changes persisted in PostgreSQL.
+**Completion criterion:** A user can create, view, update, and delete projects and tasks through the frontend, persisted in PostgreSQL, with every row owned by an account.
 
 ## Features
 
 - Responsive application shell and navigation.
 - M1 navigation: Dashboard, Projects, Tasks.
-- Unimplemented sections (Daily Plan, Focus, Reflections, AI Assistant, Settings) shown as “coming soon” or disabled, not as functional pages.
-- Simplified dashboard:
-  - Active projects.
-  - Tasks requiring attention, including overdue tasks.
-  - Recently updated projects.
-  - Task completion progress.
-  - Quick actions to create a project or task.
-- Project CRUD:
-  - Title, description, status, priority, start date, target date.
-  - Created and updated timestamps.
-  - Status values: Planned, Active, On Hold, Completed, Archived.
-  - Priority values: Low, Medium, High.
-- Task CRUD:
-  - Title, description, optional project, status, priority, due date, estimated duration.
-  - Created, updated, and completed timestamps.
-  - Status values: Todo, In Progress, Completed.
-  - Priority values: Low, Medium, High.
-  - Standalone tasks are supported.
-- Project-task relationship:
-  - One project has many tasks.
-  - A task may belong to one project or exist independently.
-- Project detail view with its tasks.
-- Global tasks view, including standalone tasks.
-- Basic validation and meaningful error handling.
-- Health endpoints for the API and database.
-- Setup documentation and automated API tests.
+- Later sections shown as “coming soon” or disabled.
+- Simplified dashboard: active projects, tasks requiring attention, overdue tasks, recent projects, completion progress, quick create.
+- Project CRUD: title, description, status, priority, start date, target date, timestamps.
+- Task CRUD: title, description, optional project, status, priority, due date, estimated minutes, timestamps, completed timestamp.
+- Standalone tasks supported.
+- Project-task association and project detail view.
+- Global task list.
+- Validation and meaningful errors.
+- `/health` and `/health/db`.
+- User-scoped schema and a bootstrap account.
 
-**Explicitly not in M1:** AI, Ollama, authentication, multi-user support, notifications, daily planning, focus sessions, reflections, advanced analytics, bulk actions, and a subtask model.
+**Not in M1:** login UI, subtasks, plans, focus, momentum, export, calendar, AI, notifications.
 
-## Technical Components
+## Technical components
 
-**Frontend**
-- React + TypeScript + Vite.
-- Router and layout shell.
-- Pages: Dashboard, Projects, Project Detail, Tasks.
-- Components: ProjectForm, TaskForm, TaskItem, EmptyState, ErrorState, navigation.
-- Typed API client in `frontend/src/services/api.ts`.
-- Shared types in `frontend/src/types/`.
-- Responsive CSS following existing conventions.
+**Frontend:** React + TypeScript + Vite, router, layout shell, Dashboard/Projects/Project Detail/Tasks pages, forms, empty/error states, typed API client, shared types, responsive CSS.
 
-**Backend**
-- FastAPI app entry point in `backend/app/main.py`.
-- Pydantic Settings configuration in `backend/app/core/config.py`.
-- SQLAlchemy 2.0 session and declarative base.
-- Models: Project, Task.
-- Pydantic v2 schemas: Create, Update, Read.
-- Routers for projects, tasks, and health.
-- Service layer for business logic and validation.
-- CORS restricted to the local frontend origin.
+**Backend:** FastAPI app factory, Pydantic Settings, async SQLAlchemy session, models (`User`, `Session`, `Project`, `Task`), Pydantic v2 schemas, routers, services, CORS for the local frontend.
 
-**Database**
-- PostgreSQL via Docker Compose.
-- Initial Alembic migration for `projects` and `tasks`.
-- Foreign key from `tasks.project_id` to `projects.id`, nullable.
-- Indexes on foreign keys and common filters.
+**Database:** PostgreSQL via Docker Compose, initial Alembic migration, ownership indexes, nullable `project_id`, timestamps.
 
-**Infrastructure and configuration**
-- `infra/docker-compose.yml` for PostgreSQL with a named volume and healthcheck.
-- `.env.example` with documented variables.
-- `backend/requirements.txt` pinned to the installed environment.
-- Root `README.md` with setup and run instructions.
-- Git repository with a baseline commit.
-
-**Testing**
-- pytest + httpx for API tests.
-- Vitest + React Testing Library for frontend tests.
+**Infrastructure:** `infra/docker-compose.yml`, `.env.example`, pinned `backend/requirements.txt`, root `README.md`, Git baseline.
 
 ## Dependencies
 
-- Approved `requirements.md` and `AGENTS.md`.
-- Owner confirmation of:
-  - Confirmed DB style: async with psycopg 3.
-  - Confirmed project deletion policy: `ON DELETE SET NULL` with confirmation.
-  - Local ports.
-  - Package manager (existing pnpm).
-- Git repository initialized.
-- Docker Desktop available.
-- Python virtual environment available.
-- Node.js and pnpm available.
-- No AI or authentication dependencies.
+- Approved `requirements.md` v1.1 and `AGENTS.md`.
+- Docker Desktop, Python venv, Node.js + pnpm, Git.
+- Baseline commit (done).
+- No auth UI, AI, or external services.
 
-## Tasks in Implementation Order
+## Tasks in implementation order
 
-1. **Confirm M1 decisions and create the safety baseline.**
-   - Confirm async/sync, ports, deletion policy, and package manager.
-   - Initialize Git and commit the current repository as-is.
-   - Add root `README.md`, `.env.example`, and `backend/requirements.txt`.
-   - Update `.gitignore` only if a required artifact is not already ignored.
+1. **Baseline (done):** Git init, baseline commit, `requirements.txt`, `.env.example`, `README.md`, `.gitignore`.
+2. **Backend skeleton:** `app/` package, settings, DB session, declarative base, app factory, `GET /health`.
+3. **PostgreSQL infrastructure:** `infra/docker-compose.yml`, healthcheck, named volume, `GET /health/db`.
+4. **Models and migration:** `users`, `sessions`, `projects`, `tasks`; `user_id` ownership; nullable `project_id`; timestamps; indexes; Alembic config; verify upgrade/downgrade.
+5. **Bootstrap account:** seed script or startup command that creates the default account without a login UI.
+6. **Pydantic schemas:** Create/Update/Read for projects and tasks; validation for titles, enums, dates, estimates.
+7. **Project CRUD API:** list, create, read, update, delete; `ON DELETE SET NULL`; 404/422.
+8. **Task CRUD API:** list, create with optional `project_id`, read, update, delete; completed_at transitions.
+9. **Backend tests:** CRUD, 404, 422, standalone tasks, deletion policy, ownership scoping, health.
+10. **Frontend shell:** router, layout, navigation, coming-soon states, responsive layout.
+11. **API client and types:** `VITE_API_URL`, typed project/task operations, consistent errors.
+12. **Dashboard:** active projects, attention/overdue tasks, recent projects, progress, quick create.
+13. **Projects UI:** list, create, edit, delete, detail with tasks, confirmation.
+14. **Tasks UI:** global list, create, edit, delete, status changes, project assignment, due date/priority.
+15. **Integration:** CORS, loading/empty/error states, form validation, persistence after refresh.
+16. **Frontend tests:** forms, task interactions, API client with mocks.
+17. **Documentation and end-to-end verification.**
 
-2. **Create the backend skeleton.**
-   - Add `backend/app/` package structure.
-   - Add settings, database session, declarative base, and app factory.
-   - Add `GET /health`.
+## Acceptance criteria
 
-3. **Add PostgreSQL infrastructure.**
-   - Add `infra/docker-compose.yml`.
-   - Add PostgreSQL healthcheck and named volume.
-   - Add `GET /health/db` and verify connectivity.
-
-4. **Define models and the initial migration.**
-   - Add Project and Task models using the SRS fields and enums.
-   - Make `tasks.project_id` nullable.
-   - Add timestamps and `completed_at`.
-   - Create the Alembic configuration and initial migration.
-   - Verify `alembic upgrade head` and `alembic downgrade base`.
-
-5. **Add Pydantic v2 schemas.**
-   - ProjectCreate, ProjectUpdate, ProjectRead.
-   - TaskCreate, TaskUpdate, TaskRead.
-   - Validate non-empty titles, enums, dates, and optional fields.
-
-6. **Implement Project CRUD API.**
-   - List, create, read, update, and delete projects.
-   - Implement the confirmed project deletion policy.
-   - Add 404 and 422 handling.
-
-7. **Implement Task CRUD API.**
-   - List all tasks, including standalone tasks.
-   - Create tasks with optional `project_id`.
-   - Read, update, and delete tasks.
-   - Provide a project-scoped task list as a convenience route.
-   - Set and clear `completed_at` on status transitions.
-
-8. **Add backend tests.**
-   - Project CRUD success and not-found cases.
-   - Task CRUD success, standalone-task, and not-found cases.
-   - Validation errors.
-   - Project deletion policy.
-   - Health endpoints.
-   - Migration upgrade/downgrade against an isolated test database.
-
-9. **Build the frontend shell and navigation.**
-   - Router and layout.
-   - Dashboard, Projects, and Tasks navigation.
-   - Disabled/coming-soon treatment for later modules.
-   - Responsive layout.
-
-10. **Add the typed frontend API client and types.**
-    - Base URL from `VITE_API_URL`.
-    - Typed project and task operations.
-    - Consistent error handling.
-
-11. **Build the simplified dashboard.**
-    - Active projects.
-    - Tasks requiring attention and overdue tasks.
-    - Recently updated projects.
-    - Completion progress.
-    - Quick create actions.
-
-12. **Build the Projects UI.**
-    - Project list, create, edit, delete.
-    - Project detail with associated tasks.
-    - Destructive-action confirmation.
-
-13. **Build the Tasks UI.**
-    - Global task list, including standalone tasks.
-    - Create, edit, delete, and status changes.
-    - Optional project assignment.
-    - Due date and priority display.
-
-14. **Wire frontend and backend.**
-    - CORS for the frontend origin.
-    - Loading, empty, and error states.
-    - Form validation messages.
-    - Verify persistence after refresh.
-
-15. **Add frontend tests.**
-    - Form submission and validation.
-    - Task item interactions.
-    - API client behavior with mocked requests.
-
-16. **Complete documentation and end-to-end verification.**
-    - Root README setup steps.
-    - Backend/test/migration commands.
-    - Docker Compose instructions.
-    - Manual CRUD walkthrough.
-    - Verify from a clean shell.
-
-## Acceptance Criteria
-
-M1 is accepted when all SRS M1 acceptance criteria are met:
-
-1. Frontend starts successfully.
-2. FastAPI backend starts successfully.
+1. Frontend starts.
+2. Backend starts.
 3. PostgreSQL runs through Docker Compose.
 4. Backend connects to PostgreSQL.
-5. Database migrations execute successfully.
-6. Projects can be created, viewed, updated, and deleted.
-7. Tasks can be created, viewed, updated, and deleted.
+5. Migrations run.
+6. Projects CRUD works.
+7. Tasks CRUD works.
 8. Tasks can be associated with projects.
-9. Frontend changes persist in the database.
-10. Invalid input is handled correctly.
-11. API endpoints have appropriate tests.
-12. The application can be set up using documented instructions.
-13. No mandatory paid service is required.
+9. Changes persist.
+10. Invalid input handled.
+11. API tests exist.
+12. Documented setup works.
+13. No paid service required.
+14. Every row is owned by an account.
+15. Standalone tasks work.
+16. Project deletion sets tasks to standalone.
+17. Unimplemented nav items are marked.
+18. Layout works on desktop and mobile.
 
-Additional M1 checks:
+## Testing strategy
 
-- Standalone tasks can be created and viewed without a project.
-- Project deletion follows the confirmed policy and does not delete unrelated data.
-- Dashboard shows active projects, attention tasks, recent projects, and progress.
-- Unimplemented navigation items are clearly marked as coming soon or disabled.
-- The layout is usable on desktop and mobile screen sizes.
-- No AI, authentication, or notification code is present.
+- pytest + httpx against an isolated test database.
+- CRUD success, 404, 422, standalone tasks, deletion policy, ownership scoping, health.
+- Alembic upgrade and downgrade.
+- Vitest + RTL for forms, interactions, API client.
+- Manual CRUD walkthrough and refresh persistence.
 
-## Testing Strategy
+## Definition of done
 
-**Backend**
-- pytest + httpx with an isolated test database.
-- Cover project and task CRUD success paths.
-- Cover 404 and 422 cases.
-- Cover standalone tasks.
-- Cover the project deletion policy.
-- Cover `/health` and `/health/db`.
-- Verify Alembic upgrade and downgrade.
-
-**Frontend**
-- Vitest + React Testing Library.
-- Test form validation and submission.
-- Test task status interactions.
-- Test the API client with mocked requests.
-- Run TypeScript build and lint.
-
-**Manual end-to-end**
-- Start PostgreSQL with Docker Compose.
-- Run migrations.
-- Start the backend and frontend.
-- Create, edit, complete, and delete projects and tasks.
-- Refresh the browser and verify persistence.
-- Check responsive layout at desktop and mobile widths.
-
-## Definition of Done
-
-- All M1 acceptance criteria pass.
+- All acceptance criteria pass.
 - Backend and frontend tests pass.
-- TypeScript build and lint pass.
-- Alembic upgrade and downgrade work.
-- The app runs from documented setup instructions.
-- No secrets are committed.
-- No known blocker remains.
-- Changes are committed to Git.
-- The legacy prototype remains untouched.
+- Build and lint pass.
+- Migrations upgrade/downgrade.
+- Documented setup works from a clean shell.
+- No secrets committed.
+- Legacy prototype untouched.
+- Changes committed.
 
 ---
 
-# Milestone 2 — Daily Planning and Prioritization
+# Milestone 2 — Planning, Subtasks, Commitment Guard
 
 ## Goal
 
-Help the user decide what to work on each day by selecting tasks, identifying the most important task, setting a realistic workload, and carrying incomplete work forward.
+Help the user decide what to work on today, keep an honest plan history, split work into doable chunks, and protect the portfolio without punishing them.
 
 ## Features
 
-- Daily Plan page for a selected date.
-- Select tasks for the day from existing tasks.
-- Mark one task as the most important.
-- View total planned workload and estimated duration.
-- Carry forward incomplete tasks from previous days.
-- Adjust the plan when circumstances change.
-- Dashboard “Today’s priorities” section.
-- Manual task breakdown into smaller tasks.
-- No AI recommendations in M2; AI-assisted planning belongs to M4.
+- Daily plans per date with history.
+- Select tasks for the day.
+- Exactly one MIT.
+- Workload estimate and soft capacity warning.
+- Explicit carry-forward of unfinished items.
+- One-level optional subtasks.
+- Portfolio guard on new Active projects.
+- Opt-in momentum with freeze tokens and rest days.
+- Today’s priorities on the dashboard.
+- Manual breakdown into smaller tasks or subtasks.
 
-**Confirmed decision (2026-12-05):** Task breakdown in M2 means the user manually creates smaller standalone tasks. Do not introduce a subtask model. Adding one later requires separate approval and an SRS update.
+## Technical components
 
-## Technical Components
+**Backend:** models `DailyPlan`, `DailyPlanItem`, `CommitmentSettings`, `DailyOutcome`; `tasks.parent_task_id`; services for planning, carry-forward, workload, guards, momentum; endpoints.
 
-**Backend**
-- New models for daily plans and planned tasks, or an approved alternative such as a planned-date field on tasks.
-- Alembic migration.
-- Pydantic schemas for daily plans and plan items.
-- Services for planning, prioritization, workload calculation, and carry-forward.
-- REST endpoints for creating, reading, updating, and carrying forward a daily plan.
+**Frontend:** Daily Plan page, task selection, MIT control, workload summary, carry-forward, subtask UI, guard messaging, momentum status, dashboard integration.
 
-**Frontend**
-- Daily Plan page.
-- Task selection and prioritization controls.
-- Workload summary.
-- Carry-forward action.
-- Dashboard integration for today’s priorities.
-- Responsive layout and empty states.
-
-**Data**
-- Preserve task history when plans change.
-- Do not duplicate task records unnecessarily.
-- Ensure carry-forward does not silently create duplicate plan entries.
-
-## Dependencies
-
-- M1 complete and verified.
-- Stable project/task models and APIs.
-- Confirmed task-breakdown approach.
-- Confirmed daily-plan data model.
-
-## Tasks in Implementation Order
-
-1. Confirm the daily-plan data model and the task-breakdown approach.
-2. Add the migration for the approved plan model.
-3. Add backend schemas and validation.
-4. Implement plan creation, selection, prioritization, and update services.
-5. Implement carry-forward logic for incomplete tasks.
-6. Add daily-plan API endpoints.
-7. Build the Daily Plan page.
-8. Add workload and priority display.
-9. Integrate today’s priorities into the dashboard.
-10. Implement the approved manual task-breakdown flow.
-11. Add backend and frontend tests.
-12. Update documentation.
-
-## Acceptance Criteria
-
-- A user can create or open a plan for a date.
-- Tasks can be added to and removed from the plan.
-- One task can be marked as the most important.
-- The plan shows a realistic workload summary.
-- Incomplete tasks can be carried forward without duplicates.
-- The plan can be adjusted and persisted.
-- Today’s priorities appear on the dashboard.
-- The approved task-breakdown flow works.
-- Invalid input is handled with clear messages.
-- The page is responsive.
-
-## Testing Strategy
-
-- Backend tests for plan creation, task selection, prioritization, workload calculation, carry-forward, and validation.
-- Frontend tests for selection, prioritization, and carry-forward interactions.
-- Manual test across two consecutive dates to verify carry-forward.
-- Regression test M1 project/task flows.
-
-## Definition of Done
-
-- All M2 acceptance criteria pass.
-- Daily-plan tests pass.
-- No duplicate tasks or plan entries after carry-forward.
-- Dashboard integration is verified.
-- Documentation is updated.
-- Changes are committed to Git.
-
----
-
-# Milestone 3 — Focus and Accountability
-
-## Goal
-
-Help the user work consistently and reflect constructively on progress, without punishment or excessive gamification.
-
-This milestone is delivered in two phases because the SRS groups focus and accountability together, while they are independently useful:
-
-- **3A — Focus Workspace and Sessions**
-- **3B — Accountability and Reflection**
-
-## Features
-
-**3A — Focus**
-- Select a task to focus on.
-- Display the current task and description.
-- Start, pause, resume, and finish a focus session.
-- Record session duration.
-- Record interruptions or distractions.
-- Show a simple session summary.
-- No fixed Pomodoro schedule.
-
-**3B — Accountability**
-- Daily reflection.
-- Record completed work.
-- Record blockers and difficulties.
-- Record distractions or reasons for delays.
-- Review unfinished tasks.
-- Weekly progress view.
-- Identify recurring obstacles.
-- Basic productivity insights.
-- Constructive, non-judgmental tone.
-
-**Not in M3:** AI-generated reflections, AI coaching, notifications, gamification.
-
-## Technical Components
-
-**Backend**
-- FocusSession model and migration.
-- DailyReflection model and migration.
-- Pydantic schemas and services.
-- Focus-session lifecycle endpoints.
-- Reflection endpoints.
-- Weekly progress aggregation.
-- Server-side validation of durations and timestamps.
-
-**Frontend**
-- Focus page with task selection and timer controls.
-- Session summary and interruption capture.
-- Reflections page with daily form and weekly view.
-- Dashboard integration for current focus or recent reflection.
-- Responsive layout and clear empty states.
+**Data:** plan items snapshot `task_title` and `planned_minutes`; past plans read-only; carry-forward creates new items.
 
 ## Dependencies
 
 - M1 complete.
-- M2 helpful for selecting today’s tasks, but not strictly required.
-- Confirmed fields and flows for focus sessions and reflections.
+- Confirmed limit defaults: active projects = 3; daily capacity configurable.
+- Confirmed momentum rates: 1 freeze per 5 completed planned tasks, bank cap 3.
 
-## Tasks in Implementation Order
+## Tasks in implementation order
 
-1. Confirm focus-session and reflection fields, flows, and time-handling rules.
-2. Add migrations for focus sessions and daily reflections.
-3. Add backend schemas and validation.
-4. Implement the focus-session lifecycle service and endpoints.
-5. Add interruption recording.
-6. Build the Focus page and timer UI.
-7. Implement reflection services and endpoints.
-8. Build the Reflections page.
-9. Add weekly progress and basic insight queries.
-10. Integrate focus and reflection summaries into the dashboard.
-11. Add backend and frontend tests.
-12. Update documentation.
+1. Confirm default limits and capacity settings.
+2. Migration: daily plans, plan items, commitment settings, daily outcomes, `parent_task_id`.
+3. Schemas and validation.
+4. Plan service: create/open, add/remove items, snapshots.
+5. MIT selection and uniqueness.
+6. Workload calculation and soft warning.
+7. Carry-forward service.
+8. Subtask rules and parent progress.
+9. Portfolio guard service and alternatives.
+10. Momentum and freeze ledger.
+11. Daily Plan UI.
+12. Subtask UI.
+13. Dashboard “Today’s priorities”.
+14. Backend and frontend tests.
+15. Documentation.
 
-## Acceptance Criteria
+## Acceptance criteria
 
-- A user can start, pause, resume, and finish a focus session.
-- Session duration is recorded accurately.
-- Interruptions can be recorded.
-- A session summary is shown.
-- A daily reflection can capture completed work, blockers, distractions, and unfinished tasks.
-- Weekly progress and recurring obstacles are visible.
-- The tone is constructive and non-punitive.
-- Data persists correctly.
-- The UI is responsive.
-- No AI or notification features are included.
+- A plan can be created for a date.
+- Tasks can be added/removed.
+- Exactly one MIT.
+- Workload warning appears when over capacity.
+- Carry-forward moves unfinished items without duplicates.
+- Past plans are read-only.
+- Subtasks work; parent progress is visible; parents are not auto-completed.
+- Creating a new Active project beyond the limit is blocked with clear alternatives.
+- Momentum is off by default; when enabled, days are kept by MIT, rest day, or freeze.
+- Invalid input handled.
+- Responsive.
 
-## Testing Strategy
+## Testing strategy
 
-- Backend tests for session lifecycle, pause/resume timing, interruption recording, reflection CRUD, and weekly aggregation.
-- Frontend tests for timer controls, session summary, and reflection form.
-- Manual test of a full focus session and reflection cycle.
-- Regression test M1 and M2 flows.
+- Backend: plan creation, MIT uniqueness, workload, carry-forward, snapshots, subtask depth, guards, momentum/freeze.
+- Frontend: selection, MIT, carry-forward, subtask interactions, guard messaging.
+- Manual: two consecutive days for carry-forward; over-limit project creation; freeze on a missed day.
+- Regression: M1 CRUD.
 
-## Definition of Done
+## Definition of done
 
-- All M3 acceptance criteria pass.
-- Focus and reflection tests pass.
-- Weekly progress is verified with sample data.
-- No fixed Pomodoro behavior is imposed.
-- Documentation is updated.
-- Changes are committed to Git.
+- Acceptance criteria pass.
+- Tests pass.
+- History preserved.
+- No duplicate plan items.
+- Documentation updated.
+- Committed.
 
 ---
 
-# Milestone 4 — Local AI Integration and AI-Assisted Planning
+# Milestone 3 — Accounts, Idea Inbox, Export
 
 ## Goal
 
-Introduce contextual, local AI assistance through Ollama, with the backend as the only AI gateway, user approval for all proposed changes, and strict validation of AI outputs.
-
-This milestone is delivered in two phases:
-
-- **4A — Local AI Foundation**
-- **4B — AI-Assisted Task Breakdown and Planning**
-
-**AI-powered progress analysis is not part of this committed milestone.** It remains a candidate backlog item.
+Secure the application for multi-account use, isolate data, capture ideas without abandoning current work, and give the user ownership of their data.
 
 ## Features
 
-**4A — Foundation**
-- Ollama integration using Llama 3.2.
-- Backend AI service layer.
-- Context retrieval from projects, tasks, priorities, deadlines, daily plans, reflections, and focus summaries.
-- Structured output schemas and validation.
-- AI error, timeout, and malformed-response handling.
-- Proposal infrastructure that does not modify data automatically.
+- Registration, login, logout, current account.
+- HttpOnly session cookies; Argon2id hashing.
+- Per-account isolation and protected routes.
+- Login/registration UI.
+- Idea Inbox: capture, park, promote, discard.
+- Data export: JSON bundle and per-entity CSV.
+- Account deletion.
+- CLI password reset.
+- Login rate limiting.
 
-**4B — Assistance**
-- Natural-language task creation proposals.
-- Task breakdown and clarification.
-- Daily planning recommendations.
-- Priority suggestions.
-- Project progress summaries.
-- Reflection assistance.
-- Identification of competing project commitments.
-- Suggestions for managing distractions and new project ideas.
-- User confirmation workflow:
-  - AI proposes.
-  - User reviews.
-  - User approves or rejects.
-  - Backend validates and persists only approved changes.
+## Technical components
 
-**AI constraints:**
-- Local inference only.
-- No paid AI APIs.
-- Frontend never calls Ollama directly.
-- AI never receives unrestricted database access.
-- AI must not invent completion or progress.
-- AI must not shame the user.
-- AI must not encourage unnecessary new projects.
+**Backend:** `users`, `sessions`, auth dependency, auth service, ideas model/service, export service, account deletion, rate limiting.
 
-## Technical Components
+**Frontend:** login/register pages, auth context, protected routes, logout, Inbox page, export controls, account settings.
 
-**Backend**
-- AI service module and Ollama client.
-- Configuration for Ollama base URL, model name, and timeout.
-- Context retrieval service.
-- Pydantic schemas for AI proposals and structured outputs.
-- Validation layer for AI responses.
-- Proposal endpoints for task creation, breakdown, planning, priority, progress, and reflection.
-- Audit-safe persistence that applies only approved proposals.
-
-**Frontend**
-- AI Assistant page.
-- Context-aware prompt entry.
-- Proposal review UI.
-- Approve/reject controls.
-- Loading, timeout, and error states.
-- Clear indication that AI output is a proposal, not an automatic change.
-
-**Testing**
-- Mocked Ollama client for automated tests.
-- No live model dependency in CI.
-- Manual local test with Ollama and Llama 3.2.
+**Security:** HTTPS required beyond localhost; no token in `localStorage`; feed/notification secrets in env.
 
 ## Dependencies
 
-- M1–M3 complete and verified.
-- Ollama installed locally.
-- Llama 3.2 model pulled and available.
-- Confirmed hardware/performance expectations.
-- Stable project, task, plan, focus, and reflection APIs.
-- No paid AI service.
+- M1 and M2 complete.
+- Deployment decision if the app will be reachable from a phone or tunnel.
+- `SESSION_SECRET` configured.
 
-## Tasks in Implementation Order
+## Tasks in implementation order
 
-1. Confirm Ollama setup, model name, base URL, timeout, and local hardware expectations.
-2. Add AI configuration and an Ollama client wrapper.
-3. Add an AI service layer and health check.
-4. Implement context retrieval from existing application data.
-5. Define structured output schemas for proposals.
-6. Implement response validation and error handling.
-7. Add proposal endpoints for task creation and task breakdown.
-8. Add proposal endpoints for daily planning and priority suggestions.
-9. Add proposal endpoints for progress summaries and reflection assistance.
-10. Add competing-commitment and distraction suggestions.
-11. Build the AI Assistant page and proposal review UI.
-12. Implement approve/reject and backend application of approved changes.
-13. Add mocked AI tests and validation tests.
-14. Perform a manual local Ollama test.
-15. Update documentation with Ollama setup and limitations.
+1. Finalize auth model and session lifetime.
+2. Migration: `users`, `sessions`, `ideas`; enforce `user_id` ownership.
+3. Auth service: register, login, logout, current user, hashing, rate limiting.
+4. Auth dependency and route protection.
+5. Isolation tests with two accounts.
+6. Login/register UI and route guards.
+7. Idea Inbox model, service, endpoints.
+8. Inbox UI and promotion flow.
+9. Export service: JSON bundle and CSV.
+10. Export UI and download handling.
+11. Account deletion and CLI reset.
+12. Frontend and backend tests.
+13. Documentation, including deployment/HTTPS notes.
 
-## Acceptance Criteria
+## Acceptance criteria
 
-- AI responses use relevant application context.
-- AI produces proposals only; no automatic data changes.
-- The user can approve or reject every proposed change.
-- Approved changes are validated by the backend before persistence.
-- Malformed, timed-out, or failed AI responses are handled gracefully.
-- The frontend never calls Ollama directly.
-- AI has no unrestricted database access.
-- No paid AI API is used.
-- AI does not invent completion/progress, shame the user, or encourage unnecessary projects.
-- Automated tests do not require a live model.
-- A manual local Ollama test succeeds.
+- Registration and login work.
+- Sessions use HttpOnly cookies and expire.
+- Unauthenticated requests get 401.
+- Two accounts cannot see each other's data.
+- Ideas can be captured, parked, promoted, and discarded.
+- Export produces a complete, restorable JSON bundle.
+- CSV export works per entity.
+- Account deletion removes only that account's data.
+- Rate limiting works.
 
-## Testing Strategy
+## Testing strategy
 
-- Unit tests with a mocked Ollama client.
-- Validation tests for malformed and partial structured outputs.
-- Context-retrieval tests with representative project/task data.
-- Approval-workflow tests: proposal, approve, persist; proposal, reject, no change.
-- Manual local test with Ollama + Llama 3.2.
-- Regression test M1–M3 flows.
+- Auth success/failure, 401, session expiry.
+- Cross-account isolation for every resource.
+- Export completeness and shape.
+- Idea promotion and deletion.
+- Manual two-account walkthrough.
+- Regression: M1–M2.
 
-## Definition of Done
+## Definition of done
 
-- All M4 acceptance criteria pass.
-- Mocked AI tests pass.
-- Manual Ollama test is documented.
-- No automatic AI data mutation exists.
-- No paid service is required.
-- AI limitations and setup are documented.
-- Changes are committed to Git.
+- Acceptance criteria pass.
+- Isolation tests pass.
+- Export verified by re-import or inspection.
+- No secrets logged.
+- Documentation updated.
+- Committed.
 
 ---
 
-# Milestone 5 — Refinement and Reliability
+# Milestone 4 — Focus and Review
 
 ## Goal
 
-Improve usability, reliability, performance, and documentation after the core product milestones are complete.
+Help the user execute planned work and reflect constructively, with task-linked time data for later analysis.
 
 ## Features
 
-- UI refinements based on real use.
-- Performance improvements and appropriate indexes.
-- Additional automated tests.
-- Better error handling and recovery.
-- Data backup and recovery considerations.
-- Documentation updates.
-- Accessibility and responsive improvements.
-- Final application review.
+- Select a task and set a planned session duration.
+- Start, pause, resume, finish.
+- Actual duration excludes pauses.
+- Server-persisted active session.
+- Floating timer across navigation.
+- Interruption recording.
+- Session summary.
+- Daily reflection: completed work, blockers, distractions, unfinished tasks.
+- Weekly progress summary and recurring obstacles (deterministic).
+- Task-linked time data.
 
-## Technical Components
+## Technical components
+
+**Backend:** `focus_sessions`, `focus_interruptions`, `reflections`; services; endpoints; active-session handling.
+
+**Frontend:** Focus page, timer controls, floating timer, interruption capture, summary, Reflections page, weekly view.
+
+**Data:** planned vs actual minutes, pauses, interruption categories, reflection date unique per account.
+
+## Dependencies
+
+- M1–M3 complete.
+- Planned tasks and subtasks available.
+
+## Tasks in implementation order
+
+1. Confirm session and reflection fields.
+2. Migration: focus sessions, interruptions, reflections.
+3. Schemas and validation.
+4. Session lifecycle service: start, pause, resume, finish, abandon.
+5. Active-session endpoint and persistence.
+6. Interruption recording.
+7. Focus UI and floating timer.
+8. Reflection service and endpoints.
+9. Reflections UI.
+10. Weekly summary and recurring obstacle queries.
+11. Dashboard integration.
+12. Backend and frontend tests.
+13. Documentation.
+
+## Acceptance criteria
+
+- A session can be started, paused, resumed, and finished.
+- Actual duration excludes pauses.
+- Active session survives refresh.
+- Floating timer remains visible across navigation.
+- Interruptions recorded.
+- Session summary shown.
+- Daily reflection captures completed work, blockers, distractions, unfinished tasks.
+- Weekly summary shows deterministic counts and recurring obstacles.
+- Tone is constructive.
+- Data persists.
+- Responsive.
+- No AI or notifications required.
+
+## Testing strategy
+
+- Session lifecycle, pause math, active-session persistence, interruption recording.
+- Reflection CRUD and weekly aggregation.
+- Frontend timer and reflection form tests.
+- Manual full session and reflection cycle.
+- Regression: M1–M3.
+
+## Definition of done
+
+- Acceptance criteria pass.
+- Tests pass.
+- Weekly summary verified with sample data.
+- No fixed Pomodoro imposed.
+- Documentation updated.
+- Committed.
+
+---
+
+# Milestone 5 — Calendar Export
+
+## Goal
+
+Make planned and due work visible in the user's calendar without two-way synchronization.
+
+## Features
+
+- ICS file download.
+- Tokenized ICS feed for subscription.
+- Stable event identifiers.
+- Sequence increments on updates.
+- Token rotation/revocation.
+- All-day events for due dates and planned dates.
+
+## Technical components
+
+**Backend:** calendar service, ICS serialization, token validation, feed endpoint.
+
+**Security:** feed token is a secret; never logged; revocable.
+
+## Dependencies
+
+- M1–M3 complete (auth required for the feed token).
+- Decision on reachability: manual import or private tunnel/VPN.
+
+## Tasks in implementation order
+
+1. Confirm which dates become events (due date, planned date, or both).
+2. ICS generation with stable UIDs and sequence.
+3. Download endpoint.
+4. Tokenized feed endpoint.
+5. Token rotation.
+6. Tests for ICS shape and token validation.
+7. Documentation for importing and subscribing.
+
+## Acceptance criteria
+
+- ICS downloads and imports into a calendar client.
+- The feed updates when tasks change.
+- Stable UIDs prevent duplicates.
+- Invalid or revoked tokens are rejected.
+- Token never appears in logs.
+- No two-way sync.
+
+## Testing strategy
+
+- ICS parsing tests.
+- Token validation and rotation.
+- Manual import/subscription in at least one calendar client.
+- Regression: M1–M4.
+
+## Definition of done
+
+- Acceptance criteria pass.
+- Tests pass.
+- Documentation covers reachability and privacy.
+- Committed.
+
+---
+
+# Milestone 6 — AI Integration
+
+## Goal
+
+Add contextual, inline AI assistance with explicit approval and strict backend validation.
+
+## Features
+
+- Ollama + Llama 3.2 integration.
+- Backend AI service and context assembly.
+- Natural-language task creation proposals.
+- Task breakdown proposals.
+- Daily planning recommendations.
+- Priority rationale.
+- Reflection assistance.
+- Progress summaries.
+- Competing-project and distraction suggestions.
+- Approval workflow: propose → review → approve/reject → backend applies.
+
+**AI surface:** inline actions only. No general chat page.
+
+## Technical components
+
+**Backend:** AI service, Ollama client, context retrieval, proposal schemas, validation, proposal application, `ai_proposals` persistence (structured only), timeout/retry handling.
+
+**Frontend:** inline AI actions, proposal review, approve/reject, loading/timeout/error states.
+
+**Testing:** mocked Ollama; no live model in CI.
+
+## Dependencies
+
+- M1–M5 complete.
+- Ollama installed; Llama 3.2 pulled.
+- Hardware/performance expectations confirmed.
+- Confirmed data trustworthy.
+
+## Tasks in implementation order
+
+1. Confirm Ollama URL, model, timeout, and hardware expectations.
+2. AI configuration and client wrapper.
+3. AI health check.
+4. Deterministic context assembly with token budget.
+5. Proposal schemas and validation.
+6. Error, timeout, and malformed-response handling.
+7. Task creation and breakdown proposals.
+8. Daily plan and priority proposals.
+9. Reflection and progress proposals.
+10. Inline UI and approval flow.
+11. Backend apply-on-approval.
+12. Mocked tests and validation tests.
+13. Manual local Ollama test.
+14. Documentation and limitations.
+
+## Acceptance criteria
+
+- AI uses curated context.
+- AI produces proposals only; no automatic changes.
+- Every proposal can be approved or rejected.
+- Approved changes are validated before persistence.
+- Malformed/timeout/failed responses handled.
+- Frontend never calls Ollama.
+- AI has no unrestricted database access.
+- No paid AI API.
+- AI does not invent progress, shame the user, or push new projects.
+- Core workflows work without AI.
+- Automated tests do not need a live model.
+
+## Testing strategy
+
+- Mocked Ollama unit tests.
+- Schema validation and repair retry.
+- Context assembly tests.
+- Approval workflow: approve persists; reject does not.
+- Manual Ollama test.
+- Regression: M1–M5.
+
+## Definition of done
+
+- Acceptance criteria pass.
+- Mocked tests pass.
+- Manual Ollama test documented.
+- No automatic mutation.
+- Documentation covers setup and limitations.
+- Committed.
+
+---
+
+# Milestone 7 — Refinement
+
+## Goal
+
+Improve usability, reliability, performance, and documentation after the core milestones.
+
+## Features
+
+- UI refinements from real use.
+- Performance and indexes.
+- Additional tests.
+- Better error handling and recovery.
+- Backup and recovery verification.
+- Accessibility and responsive improvements.
+- Documentation updates.
+- Optional notifications, only if approved.
+- Final review.
+
+## Technical components
 
 - No new architecture.
-- Targeted database indexes.
-- Error boundaries and improved API error responses.
+- Targeted indexes and query improvements.
+- Error boundaries and API error responses.
 - Backup/recovery notes or scripts.
 - Test coverage improvements.
-- Documentation updates.
 
 ## Dependencies
 
-- M1–M4 complete and verified.
-- A list of observed issues and priorities.
+- M1–M6 complete.
+- A prioritized list of observed issues.
 
-## Tasks in Implementation Order
+## Tasks in implementation order
 
-1. Collect issues, limitations, and user feedback from M1–M4.
-2. Prioritize fixes by user impact and risk.
-3. Implement UI and UX refinements.
-4. Add performance indexes and query improvements.
-5. Add error handling and recovery improvements.
-6. Add missing tests and regression coverage.
+1. Collect issues and feedback.
+2. Prioritize by impact and risk.
+3. Implement UI/UX refinements.
+4. Add performance indexes and query fixes.
+5. Improve error handling and recovery.
+6. Add missing tests.
 7. Document backup and recovery.
-8. Update setup and usage documentation.
-9. Perform a final end-to-end review.
-10. Commit the final verified state.
+8. Update setup and usage docs.
+9. Final end-to-end review.
+10. Commit the verified state.
 
-## Acceptance Criteria
+## Acceptance criteria
 
-- No critical or high-severity known bugs remain.
-- Core flows work reliably.
+- No critical or high-severity bugs.
+- Core flows reliable.
 - Tests pass.
-- Setup documentation is accurate.
-- Backup/recovery is documented.
-- Performance is acceptable for personal use.
-- Accessibility and responsive behavior are verified.
-- No paid service is required.
+- Setup docs accurate.
+- Backup/recovery documented.
+- Performance acceptable for personal use.
+- Accessibility and responsive behavior verified.
+- No paid service required.
 
-## Testing Strategy
+## Testing strategy
 
 - Full regression suite.
 - Manual end-to-end review.
-- Performance smoke test with representative data.
+- Performance smoke test.
 - Accessibility and responsive checks.
 - Backup/recovery verification.
 
-## Definition of Done
+## Definition of done
 
-- All M5 acceptance criteria pass.
+- Acceptance criteria pass.
 - Regression tests pass.
-- Documentation is complete.
-- No known blocker remains.
-- Changes are committed to Git.
+- Docs complete.
+- No known blocker.
+- Committed.
 
 ---
 
-## 4. Candidate Backlog (Not Approved)
+## 4. Mobile notifications — execution guidance (candidate)
 
-These items are candidates only. They must not be implemented without explicit owner approval and, where they change product scope, a documented update to `requirements.md`.
+Not committed. If approved, the cheapest reliable path is **ntfy**:
 
-| Candidate | SRS comparison | Notes |
+1. Install the ntfy app; subscribe to a long random topic.
+2. Add `NTFY_SERVER` and `NTFY_TOPIC` to `.env`; treat the topic as a secret.
+3. Add a `NotificationService` using the existing `httpx` dependency.
+4. Send only deterministic triggers: missing plan, MIT not started, due-today, close-out.
+5. Run an `asyncio` dispatch loop in FastAPI's lifespan every few minutes.
+6. Deduplicate with a `notifications_log` table.
+7. Respect quiet hours and a daily cap.
+8. Send generic text on public topics; self-host or use Telegram for task titles.
+9. Mock outbound calls in tests.
+10. Build it only after auth and a deliberate exposure decision.
+
+Telegram and email are viable alternatives behind the same interface. Do not add notifications before M7.
+
+---
+
+## 5. Key risks and decisions
+
+| Item | Risk | Decision / mitigation |
 |---|---|---|
-| Improved project and task management | The SRS lists filters, sorting, overdue identification, progress tracking, and a deletion policy. M1 delivers core CRUD and dashboard highlights. Advanced management is not a separate SRS milestone. | Could be folded into M2 or M5. Possible items: advanced filters, sorting, overdue views, bulk actions, archiving, project progress analytics, subtasks. |
-| AI-powered progress analysis | SRS M3 includes basic productivity insights; SRS future considerations mention pattern analysis and workload recommendations. Not an approved M4 deliverable. | Candidate after M4. Requires approval. |
-| Calendar integration | SRS future considerations. | Candidate. Requires approval. |
-| Optional reminders | SRS future considerations; complex notifications are out of scope. | Candidate. Keep simple if approved. |
-| Export and backup functionality | SRS future considerations; M5 includes backup/recovery considerations. | Candidate; may be partially addressed in M5. |
-| Advanced local AI capabilities | SRS future considerations. | Candidate after M4. |
-| Multi-user authentication | Explicitly out of scope for the initial development. | Do not implement without approval and an SRS update. |
-| Cloud synchronization | Explicitly out of scope. | Do not implement. |
-| Microservices / agent orchestration | Explicitly out of scope. | Do not implement. |
-| Mobile native application | Explicitly out of scope. | Do not implement. |
+| Seven milestones | Scope expansion beyond the original five | Ship thin, verify each milestone, do not parallelize |
+| Auth retrofit | Late auth requires touching every query | Add `user_id` in M1; auth in M3 before exposure |
+| Network exposure | Phone/calendar access expands the attack surface | Tailscale or authenticated tunnel; HTTPS; no direct public Uvicorn |
+| Momentum streak | Can become punitive or hollow | Opt-in, quiet, freezable, no public leaderboard |
+| Portfolio guard | Hard block may frustrate | Narrow scope (new Active projects only) plus archive/hold/park alternatives |
+| Local LLM JSON | Llama 3.2 may produce malformed output | Schema-constrained output, one repair retry, timeout, manual fallback |
+| Plan snapshots | History can drift from live tasks | Snapshot title/minutes; read-only past plans |
+| Subtasks | One level may feel limiting | Keep one level; revisit only with explicit approval |
+| ICS reachability | Calendar clients cannot reach localhost | Manual import first; tokenized feed via tunnel |
+| Notifications | Built and ignored | Candidate only; build after a repeated real miss |
+| Python 3.14 | Library lag | Pinned dependencies, early tests |
+| Legacy prototype | Confusion with target architecture | Reference only; do not extend |
 
 ---
 
-## 5. Key Risks and Decisions
+## 6. Change log
 
-| Item | Risk | Decision (approved 2026-12-05) |
-|---|---|---|
-| Async vs sync SQLAlchemy | Affects session management, routes, and tests. Mixing styles causes bugs. | **Async** with psycopg 3. Applied consistently across models, services, routes, and tests. |
-| Project deletion policy | Deleting a project could orphan or destroy tasks unexpectedly. | **`ON DELETE SET NULL`**: tasks become standalone. UI requires confirmation. |
-| Task breakdown in M2 | The SRS lists task breakdown but also lists Task Subtasks as a future entity. | **Smaller standalone tasks** created manually. No subtask model without separate approval. |
-| Candidate backlog scope creep | “Improved management” and “AI-powered analysis” could expand indefinitely. | Backlog stays **unapproved**. Prioritize explicitly; timebox any approved work. |
-| Python 3.14 compatibility | Some libraries may lag behind Python 3.14. | Pin dependencies and run tests early in M1. |
-| Ollama hardware/performance | Local inference may be slow or unavailable on some machines. | Document requirements, handle timeouts, and test with the actual local model. |
-| Package manager mismatch | The SRS says npm; the repository uses pnpm. | **pnpm** is the confirmed package manager. No npm/yarn lockfiles. |
-| Legacy prototype confusion | The ANCHOR Streamlit prototype could be mistaken for the target architecture. | Keep it as reference only; do not extend it; do not delete it without approval. |
-
----
-
-## 6. Approval Checklist
-
-Approved by the owner on 2026-12-05:
-
-- [x] Confirm M1 scope and the recommended engineering defaults.
-- [x] Confirm async vs sync SQLAlchemy — async with psycopg 3.
-- [x] Confirm the project deletion policy — `ON DELETE SET NULL`.
-- [x] Confirm the task-breakdown approach for M2 — smaller standalone tasks; no subtask model.
-- [x] Confirm pnpm as the frontend package manager.
-- [x] Confirm that candidate backlog items are not approved.
-- [x] Confirm the milestone sequence M1 → M2 → M3 → M4 → M5.
-- [x] Confirm the roadmap location — repository root `ROADMAP.md`.
+| Date | Change |
+|---|---|
+| 2026-12-05 | Initial roadmap approved; M1–M5; single-user; decisions confirmed. |
+| 2026-12-10 | Scope revision: multi-account auth, one-level subtasks, plan history, planned-duration focus, guards/momentum, Idea Inbox, export, ICS calendar, inline AI; milestones renumbered M1–M7. |

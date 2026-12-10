@@ -1,7 +1,7 @@
 # AGENTS.md — ATLAS Engineering Instructions
 
 **Status:** Permanent instructions for AI coding agents working on ATLAS.  
-**Product source of truth:** `requirements.md` (ATLAS SRS, v1.0 Initial Draft).  
+**Product source of truth:** `requirements.md` (ATLAS SRS, v1.1 Scope Revision).  
 **Engineering conventions:** This file.  
 **Conflict rule:** If this file and `requirements.md` disagree, `requirements.md` wins. Stop and ask rather than guessing.
 
@@ -14,7 +14,7 @@
 
 ## 1. Project Purpose and Objectives
 
-ATLAS is a single-user personal productivity, focus, and accountability web application. It helps the user:
+ATLAS is a personal productivity, focus, and accountability web application with isolated per-account workspaces. It helps the user:
 
 - Define goals and organize them into projects.
 - Break projects into actionable tasks.
@@ -34,21 +34,23 @@ ATLAS is not a generic task manager or a conversational chatbot. It is a practic
 - Minimal distractions.
 - AI as an assistant, not a replacement for user judgment.
 
-**Milestone 1 objective:** Build a functional foundation: application shell and navigation, dashboard, project/task CRUD, PostgreSQL persistence, FastAPI backend, React frontend, Alembic migrations, validation/error handling, automated tests, and setup documentation.
+**Milestone 1 objective:** Build a functional foundation: application shell and navigation, dashboard, project/task CRUD, a user-scoped data model with a bootstrap account, PostgreSQL persistence, FastAPI backend, React frontend, Alembic migrations, validation/error handling, automated tests, and setup documentation.
 
-**Milestone 1 completion criterion:** A user can create, view, update, and delete projects and tasks through the frontend, with changes persisted in PostgreSQL.
+**Milestone 1 completion criterion:** A user can create, view, update, and delete projects and tasks through the frontend, with changes persisted in PostgreSQL and every row owned by an account.
 
 **Milestones:**
 
 | Milestone | Focus |
 |---|---|
-| M1 | Application foundation: shell, dashboard, project/task CRUD, PostgreSQL, FastAPI, React, migrations, tests, docs |
-| M2 | Daily planning and prioritization |
-| M3 | Focus workspace and accountability/reflection |
-| M4 | AI integration (Ollama + Llama 3.2) |
-| M5 | Refinement, reliability, performance, docs |
+| M1 | Application foundation: shell, dashboard, project/task CRUD, user-scoped schema, PostgreSQL, FastAPI, React, migrations, tests, docs |
+| M2 | Daily planning with history, optional one-level subtasks, portfolio/workload guards, opt-in momentum |
+| M3 | Accounts and access, Idea Inbox, JSON/CSV export |
+| M4 | Focus sessions with planned durations, reflections, weekly review |
+| M5 | ICS calendar export and tokenized feed |
+| M6 | Inline AI assistance (Ollama + Llama 3.2) |
+| M7 | Refinement, reliability, performance, docs |
 
-**AI is not part of M1.** Do not add AI, Ollama, Llama, or AI-related endpoints in M1.
+**AI is not part of M1.** Do not add AI, Ollama, Llama, or AI-related endpoints before M6.
 
 ---
 
@@ -63,20 +65,23 @@ ATLAS is not a generic task manager or a conversational chatbot. It is a practic
 | ORM | SQLAlchemy 2.0 |
 | Migrations | Alembic |
 | DB driver | psycopg 3 |
+| Authentication | Session cookies + Argon2id |
+| Calendar export | ICS |
+| Notifications (candidate) | ntfy or Telegram |
 | Infrastructure | Docker Compose for PostgreSQL |
 | Local services | FastAPI and React run locally during development |
 | Environment | Windows, solo developer |
 | Backend tests | pytest + httpx |
 | Frontend tests | Vitest + React Testing Library |
 | Version control | Git |
-| Future AI (M4) | Ollama + Llama 3.2, local inference |
+| AI (M6) | Ollama + Llama 3.2, local inference |
 
 **Rules:**
 - Do not replace these technologies without explicit owner approval.
 - Do not add a new framework, state manager, UI library, ORM, or database without justification and approval.
 - Prefer free and open-source tools. No mandatory paid API, subscription, or commercial service.
 - Keep dependencies minimal. Do not add a package for something the standard library or existing dependencies already handle.
-- The SRS lists the AI model as “to be evaluated”; the owner has confirmed **Ollama + Llama 3.2** for later milestones. This does not bring AI into M1.
+- The confirmed AI model is **Ollama + Llama 3.2**. AI remains a Milestone 6 concern and must not enter earlier milestones.
 
 ---
 
@@ -86,7 +91,7 @@ ATLAS is not a generic task manager or a conversational chatbot. It is a practic
 - `requirements.md` — product source of truth.
 - `AGENTS.md` — engineering instructions (this file).
 - `ROADMAP.md` — milestone roadmap (planning only; not a requirement source).
-- `.env.example` — documented configuration template (to be created).
+- `.env.example` — committed configuration template with placeholders.
 - Alembic migrations — versioned database history.
 
 **Retired / legacy:**
@@ -135,8 +140,11 @@ atlas/
 - Modular monolith. No microservices.
 - Backend layers: routes → services → models. Keep business logic out of route handlers.
 - Frontend layers: pages → components → services/types.
+- Authentication is a backend boundary: every request resolves the current account before reaching a service.
+- Keep account scoping in the service/query layer; never trust a `user_id` supplied by the client.
+- Keep AI, calendar export, and data export behind dedicated services.
 - PostgreSQL is the target database. The SQLite prototype is not the target.
-- Only PostgreSQL runs in Docker in M1. FastAPI and React run locally.
+- Only PostgreSQL runs in Docker. FastAPI and React run locally.
 - Keep the root clean. Do not add unnecessary files or documentation.
 
 ---
@@ -180,6 +188,13 @@ atlas/
 - Database access:
   - Confirmed: async SQLAlchemy 2.0 with psycopg 3 (`postgresql+psycopg://`).
   - Do not mix sync and async ORM styles.
+- Authentication and ownership:
+  - Hash passwords with Argon2id; never store or log plaintext passwords.
+  - Use HttpOnly, SameSite session cookies. Never store session tokens in `localStorage`.
+  - Every query filters by the authenticated `user_id`.
+  - Return `401` for unauthenticated requests; do not reveal another account's resources.
+  - Rate-limit login attempts.
+  - Account deletion cascades only that account's own data.
 - REST conventions:
   - Resource routes: `/projects`, `/tasks`, `/health`, `/health/db`.
   - Use `GET` for reads, `POST` for creation, `PATCH` for partial updates, `DELETE` for deletion.
@@ -189,6 +204,10 @@ atlas/
   - `project_id` is **optional**. Standalone tasks are valid.
   - `POST /tasks` must support an optional `project_id`.
   - `GET /projects/{project_id}/tasks` may remain as a convenience route.
+  - `parent_task_id` is optional and limited to **one level**. A subtask cannot have subtasks.
+  - A subtask inherits its parent's project.
+  - Do not auto-complete a parent when all subtasks are done; completion is manual.
+  - When subtasks exist, ignore the parent's own estimate for planning and sum the children.
 - Project deletion:
   - Confirmed policy: set associated tasks’ `project_id` to `NULL` so they become standalone (`ON DELETE SET NULL`); require UI confirmation.
   - Do not cascade-delete tasks by default.
@@ -201,10 +220,32 @@ atlas/
   - Project priority: `Low`, `Medium`, `High`.
   - Task status: `Todo`, `In Progress`, `Completed`.
   - Task priority: `Low`, `Medium`, `High`.
+- Daily plans:
+  - Store one plan per account and date; past plans are read-only.
+  - Snapshot task title and planned minutes in plan items.
+  - Exactly one most important task (MIT) per plan.
+  - Carry-forward creates new items in the next plan; it never mutates history.
+- Focus sessions:
+  - Store the task link, planned minutes, actual duration, and pauses.
+  - Actual duration excludes paused time.
+  - Persist at most one active session per account so refresh does not lose it.
+- Ideas:
+  - Only a title is required.
+  - Promotion creates a project and links the idea to it.
+- Export:
+  - JSON bundle and per-entity CSV.
+  - Include a schema version and export timestamp.
+- Calendar:
+  - ICS only. Stable event IDs, incrementing sequence, revocable feed token.
+  - Never log the feed token.
+- Commitment guard:
+  - Hard-block only new Active projects beyond the configured limit.
+  - Soft-warn on workload; never block edits, completion, or deletion.
+  - Momentum is opt-in: a day counts only when the MIT is done, a rest day is declared, or a freeze applies.
 - CORS:
   - Allow only the local frontend origin during development.
   - Do not use wildcard CORS in production.
-- M1 has no authentication, no AI endpoints, and no notification system.
+- M1 has no login interface, no AI endpoints, and no notification system. Data is user-scoped and uses a bootstrap account.
 
 ---
 
@@ -231,9 +272,15 @@ atlas/
   - Provide accessible labels and keyboard-friendly controls.
   - Provide meaningful empty, loading, and error states.
 - Navigation:
-  - Planned sections: Dashboard, Projects, Tasks, Daily Plan, Focus, Reflections, AI Assistant, Settings.
+  - Planned sections: Dashboard, Projects, Tasks, Inbox, Daily Plan, Focus, Reflections, Calendar, Settings, Account.
+  - AI is inline only. Do not add a general AI chat page.
   - In M1, implement Dashboard, Projects, and Tasks.
   - Show unimplemented sections as “coming soon” or disabled. Do not present them as functional.
+- Authentication:
+  - Protect routes with a session check once authentication lands.
+  - Redirect unauthenticated users to login; never cache private data across accounts.
+- Focus timer:
+  - Provide a small floating timer driven by the server-side active session so navigation does not lose it.
 - Forms:
   - Validate input and show clear messages.
   - Disable submit while a request is pending.
@@ -255,9 +302,9 @@ atlas/
 - Do not use `create_all()` at application runtime; schema changes belong in migrations.
 - Keep migrations under version control.
 - Naming:
-  - Plural `snake_case` table names: `projects`, `tasks`.
+  - Plural `snake_case` table names: `users`, `sessions`, `projects`, `tasks`, `ideas`, `daily_plans`, `daily_plan_items`, `focus_sessions`, `reflections`.
   - `snake_case` columns.
-  - Foreign keys: `<singular_entity>_id` (e.g., `project_id`).
+  - Foreign keys: `<singular_entity>_id` (e.g., `project_id`, `parent_task_id`).
   - Index foreign keys and columns used for filtering/sorting.
 - Primary keys:
   - Preserve the existing convention: integer auto-increment `id`.
@@ -269,10 +316,14 @@ atlas/
   - Use the exact SRS values for project/task status and priority.
   - Enforce at the application layer and, where practical, with database constraints.
 - Relationships:
+  - Every user-owned table carries `user_id` and is queried within that account.
   - One project has many tasks.
-  - `tasks.project_id` is nullable.
-  - Define the project-deletion policy before implementing deletion.
-  - Preferred default: `ON DELETE SET NULL` for `tasks.project_id`.
+  - `tasks.project_id` is nullable and uses `ON DELETE SET NULL`.
+  - A task may have one parent and many subtasks, limited to one level; `parent_task_id` uses `ON DELETE CASCADE`.
+  - One daily plan has many plan items; items snapshot task title and planned minutes.
+  - Plan items reference tasks with `ON DELETE SET NULL` so history survives task deletion.
+  - Focus sessions link to tasks; interruptions link to sessions.
+  - Ideas may link to a promoted project.
 - Constraints:
   - Titles are `NOT NULL` and validated as non-empty.
   - Status and priority must be valid values.
@@ -282,7 +333,8 @@ atlas/
   - Test both upgrade and downgrade.
   - Never edit a migration that has already been applied.
   - Keep seed/test data separate from schema migrations.
-- Do not add future entities (Daily Plans, Focus Sessions, Daily Reflections, Task Subtasks, AI Interaction History) during M1. Design for expansion, but do not implement them prematurely.
+- M1 schema includes `users`, `sessions`, `projects`, and `tasks` only.
+- Do not add later-milestone entities (daily plans, plan items, focus sessions, reflections, ideas, notification logs, AI proposals) during M1. Design for expansion, but do not implement them prematurely.
 
 ---
 
@@ -292,7 +344,12 @@ atlas/
   - Use pytest + httpx.
   - Use an isolated test database or transaction rollback.
   - Cover success cases, validation errors (`422`), not-found (`404`), standalone tasks, and the project-deletion policy.
+  - Cover one-level subtasks and parent progress.
+  - Cover daily plans, MIT uniqueness, carry-forward, and history snapshots.
+  - Cover authentication: `401`, session expiry, and cross-account isolation with two users.
+  - Cover export shape and ICS generation.
   - Override the database dependency in tests; do not test against the dev database.
+  - Mock Ollama and outbound notification calls; tests must not require a live model or network.
 - Frontend:
   - Use Vitest + React Testing Library.
   - Test forms, task interactions, and the API client with mocked requests.
@@ -331,23 +388,31 @@ atlas/
   - `BACKEND_PORT`
   - `FRONTEND_PORT`
   - `VITE_API_URL`
+  - `SESSION_SECRET`
+  - `CALENDAR_FEED_SECRET`
+  - `NTFY_SERVER`, `NTFY_TOPIC` (optional, only if notifications are approved)
 - Only `VITE_`-prefixed variables are exposed to the frontend. Never put secrets there.
 - Restrict CORS to the local frontend origin during development.
 - Validate and sanitize input on the backend with Pydantic; validate on the frontend for user experience.
 - Do not log sensitive information.
 - Do not expose stack traces or internal details to end users.
-- M1 has no authentication. Do not add authentication, registration, or multi-user features without explicit approval.
-- No paid services or external AI APIs. Local AI, when added in M4, stays behind the backend.
+- M1 uses a bootstrap account and has no login interface. Authentication is Milestone 3; do not add it earlier.
+- Require HTTPS whenever the backend is reachable beyond localhost. Do not expose Uvicorn directly to the public internet.
+- Use HttpOnly, SameSite session cookies and Argon2id hashing; never store sessions in `localStorage`.
+- Treat calendar feed tokens and notification topics as secrets; they must be revocable and must never appear in logs or the frontend bundle.
+- No paid services or external AI APIs. Local AI, when added in M6, stays behind the backend.
 - The AI model must never receive unrestricted database access.
 
 ---
 
 ## 10. AI Integration Principles
 
-**AI is a later milestone (M4) and is outside M1.** Do not implement any AI functionality in M1.
+**AI is Milestone 6 and is outside M1–M5.** Do not implement any AI functionality earlier.
 
 When AI is implemented:
 - Use Ollama + Llama 3.2 for local inference, as confirmed by the owner.
+- Expose AI as inline contextual actions only. Do not add a general chat page.
+- AI must never be required for a core workflow; every AI action needs a manual alternative.
 - The frontend must never call Ollama directly.
 - Add a backend AI service layer; the backend owns context retrieval, validation, and persistence.
 - Give the model curated application context, not unrestricted database access.
@@ -366,7 +431,7 @@ When AI is implemented:
 
 1. Read `requirements.md` and this file.
 2. Inspect the repository and current state. Do not assume an empty project.
-3. Choose one M1 deliverable or one logical feature.
+3. Choose one milestone deliverable or one logical feature.
 4. Plan the smallest coherent change and list the files to touch.
 5. Preserve working code. Do not delete or replace files without understanding them and, where required, owner approval.
 6. Implement in dependency order: migration → model → schema → service → route → test → frontend.
@@ -395,6 +460,7 @@ When AI is implemented:
   - Project CRUD.
   - Task CRUD.
   - Project-task relationships, including standalone tasks.
+  - User-scoped schema with `users`, `sessions`, and ownership columns; a bootstrap account.
   - PostgreSQL integration.
   - FastAPI backend.
   - React frontend integration.
@@ -402,7 +468,9 @@ When AI is implemented:
   - Basic validation and error handling.
   - Automated tests and setup documentation.
 - M1 out of scope:
-  - Multi-user authentication and registration.
+  - Login and registration interfaces (Milestone 3).
+  - Daily planning, subtasks, focus sessions, reflections, momentum, export, calendar, and AI (later milestones).
+  - Shared workspaces, roles, and collaboration.
   - Cloud synchronization.
   - Paid AI APIs.
   - Microservices.
@@ -410,10 +478,11 @@ When AI is implemented:
   - Autonomous AI database modification.
   - Automatic task scheduling.
   - Social features and team collaboration.
-  - Excessive gamification.
-  - Complex notification systems.
+  - Excessive gamification. Bounded, opt-in momentum is in scope; public streaks and leaderboards are not.
+  - Complex notification systems. Notifications remain a candidate.
   - Mobile native applications.
-  - Daily planning, focus sessions, reflections, and AI assistance (later milestones).
+  - Two-way calendar synchronization.
+  - Nested subtasks beyond one level.
 - If a requested change is out of scope, flag it and ask before implementing.
 - Preserve the legacy Streamlit prototype as reference. Do not extend it. Do not delete it without explicit approval.
 - Document any approved deviation from the SRS or this file.
