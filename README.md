@@ -20,6 +20,7 @@ bootstrap account. The deployment target is a free-tier public portfolio demo.
 - `requirements.md` — product requirements (source of truth, v1.2).
 - `AGENTS.md` — engineering instructions and conventions.
 - `ROADMAP.md` — milestone roadmap and confirmed engineering decisions.
+- `DESIGN.md` — UX/UI design specification.
 
 ## Planned stack
 
@@ -44,6 +45,7 @@ atlas/
   AGENTS.md
   requirements.md
   ROADMAP.md
+  DESIGN.md
   README.md
   .env.example
   backend/            # FastAPI app (app/, alembic/, tests/) — in progress
