@@ -1,7 +1,7 @@
 # AGENTS.md — ATLAS Engineering Instructions
 
 **Status:** Permanent instructions for AI coding agents working on ATLAS.  
-**Product source of truth:** `requirements.md` (ATLAS SRS, v1.2 Portfolio Deployment and Notifications).  
+**Product source of truth:** `requirements.md` (ATLAS SRS, v1.3 Experience Decisions).  
 **Engineering conventions:** This file.  
 **Conflict rule:** If this file and `requirements.md` disagree, `requirements.md` wins. Stop and ask rather than guessing.
 
@@ -43,7 +43,7 @@ ATLAS is not a generic task manager or a conversational chatbot. It is a practic
 | Milestone | Focus |
 |---|---|
 | M1 | Application foundation: shell, dashboard, project/task CRUD, user-scoped schema, PostgreSQL, FastAPI, React, migrations, tests, docs |
-| M2 | Daily planning with history, optional one-level subtasks, portfolio/workload guards, opt-in momentum |
+| M2 | Daily planning with history, Today/Overview views, optional one-level subtasks, portfolio/workload guards, opt-in momentum with a private streak |
 | M3 | Accounts and access, Idea Inbox, JSON/CSV export |
 | M4 | Focus sessions with planned durations, reflections, weekly review |
 | M5 | ICS calendar export and free notifications (ntfy/Telegram) |
@@ -252,6 +252,7 @@ atlas/
   - Hard-block only new Active projects beyond the configured limit.
   - Soft-warn on workload; never block edits, completion, or deletion.
   - Momentum is opt-in: a day counts only when the MIT is done, a rest day is declared, or a freeze applies.
+  - Show a private streak number when momentum is enabled. Never make it public, never pair it with a countdown, and use neutral wording when it restarts.
 - CORS:
   - Allow only the local frontend origin during development.
   - Do not use wildcard CORS in production.
@@ -276,15 +277,18 @@ atlas/
   - Prefer local component state.
   - Do not add a state management library without justification and approval.
 - UI:
+  - Follow `DESIGN.md` for navigation, layout, typography, palette, spacing, and states.
   - Clean, modern, minimal, distraction-free.
   - Clear hierarchy, readable typography, consistent spacing, simple navigation.
   - Responsive across desktop and mobile.
   - Provide accessible labels and keyboard-friendly controls.
   - Provide meaningful empty, loading, and error states.
 - Navigation:
-  - Planned sections: Dashboard, Projects, Tasks, Inbox, Daily Plan, Focus, Reflections, Calendar, Settings, Account.
+  - Planned sections: Today, Projects, Tasks, Inbox, Daily Plan, Focus, Reflect, Calendar, Settings, Account.
+  - Overview is a view of Today, not a separate navigation item.
+  - Daily-plan history lives at `/plan/:date`; past plans are read-only.
   - AI is inline only. Do not add a general AI chat page.
-  - In M1, implement Dashboard, Projects, and Tasks.
+  - In M1, implement Today, Projects, and Tasks.
   - Show unimplemented sections as “coming soon” or disabled. Do not present them as functional.
 - Authentication:
   - Protect routes with a session check once authentication lands.
@@ -296,7 +300,9 @@ atlas/
   - Disable submit while a request is pending.
   - Confirm destructive actions such as deleting a project or task.
 - Styling:
-  - Follow the existing CSS conventions.
+  - Follow the existing CSS conventions and `DESIGN.md`.
+  - Typography: Fraunces for display, Inter for interface text; self-host and keep a fallback stack.
+  - Palette: sage action color, apricot MIT highlight, warm neutral canvas.
   - Do not add a UI framework or CSS-in-JS library without approval.
 - Package manager:
   - Use pnpm, matching the existing `pnpm-lock.yaml`.
@@ -471,7 +477,7 @@ When AI is implemented:
 - ATLAS is a portfolio project: it must stay deployable on free-tier infrastructure with multiple isolated accounts and HTTPS.
 - M1 in scope:
   - Application structure and navigation.
-  - Dashboard interface (simplified is acceptable).
+  - Dashboard interface, presented as the Today view (simplified is acceptable).
   - Project CRUD.
   - Task CRUD.
   - Project-task relationships, including standalone tasks.

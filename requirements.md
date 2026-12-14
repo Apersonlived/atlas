@@ -2,13 +2,13 @@
 
 **Project Name:** ATLAS  
 **Document Type:** Software Requirements Specification  
-**Version:** 1.2 – Portfolio Deployment and Notifications  
-**Revision Date:** 2026-12-10  
+**Version:** 1.3 – Experience Decisions  
+**Revision Date:** 2026-12-14  
 **Project Type:** Multi-account Personal Productivity and AI-Assisted Focus Management Web Application  
 **Development Approach:** Incremental, milestone-based development  
 **Primary User:** Individual user; multi-account deployment with isolated personal workspaces
 
-> **Revision note (v1.2):** Owner-approved changes from 2026-12-10. v1.1 introduced the scope revision (multi-account authentication, one-level subtasks, plan history, planned-duration focus sessions, guards and momentum, Idea Inbox, export, ICS calendar, inline AI). v1.2 promotes notifications to a committed milestone using free channels only and records the free-tier, multi-account portfolio deployment target. See §14 Revision History.
+> **Revision note (v1.3):** Owner-approved experience decisions from 2026-12-14. The Dashboard and Daily Plan are merged into a single "Today" landing view with a separate "Overview" summary view. Daily-plan history remains available per date. A visible, private momentum streak number is permitted alongside the freeze bank. Sage is the action color, apricot marks the MIT, and "Reflect" is the navigation label. Typography is Fraunces for display and Inter for interface text. See §14 Revision History.
 
 ---
 
@@ -87,7 +87,7 @@ ATLAS must follow these principles:
 
 ATLAS is planned to contain the following modules:
 
-1. Dashboard
+1. Today (Dashboard and Daily Plan)
 2. Project Management
 3. Task Management (including optional one-level subtasks)
 4. Idea Inbox
@@ -130,7 +130,7 @@ Milestone 1 does not include authentication UI, daily planning, subtasks, focus 
 
 ## 3.1 Dashboard
 
-**Purpose:** Provide a centralized overview of the user's current work.
+**Purpose:** Provide a centralized overview of the user's current work. The dashboard is presented as the application's **Today** view, with a separate **Overview** summary view for past activity.
 
 Planned functionality:
 
@@ -141,8 +141,9 @@ Planned functionality:
 - Provide quick access to project and task creation.
 - Highlight overdue tasks where applicable.
 - Show the portfolio guard status.
-- Show momentum status when momentum is enabled.
+- Show momentum status when momentum is enabled, including the current private streak number.
 - Provide a clear entry point into daily planning.
+- Provide an overview of past activity and access to daily-plan history.
 
 The dashboard should remain simple and avoid overwhelming the user with excessive information.
 
@@ -259,6 +260,7 @@ Planned functionality:
 - Review and carry forward incomplete tasks from previous days.
 - Adjust daily plans when circumstances change.
 - Keep plan history: each date's plan is stored and past plans are read-only.
+- Provide a summary of past activity and access to past plans.
 - Snapshot task title and planned minutes in plan items so history stays meaningful if a task is renamed or deleted.
 
 ### AI-assisted functionality
@@ -316,7 +318,10 @@ Momentum is opt-in and off by default.
 - Freeze tokens are earned at a rate of one per five completed planned tasks.
 - The freeze bank holds at most three tokens.
 - A freeze is applied automatically to a missed day and is shown quietly, never as a punishment or a red warning.
-- There is no public streak, leaderboard, or loss-aversion countdown.
+- A private current streak number is shown when momentum is enabled. It counts consecutive kept days.
+- A rest day or an applied freeze keeps the streak intact quietly, without a special celebration.
+- If a day is missed without a freeze, the streak restarts with neutral wording. There is no countdown, red warning, or loss framing.
+- Streaks are private to the account. There is no public streak, leaderboard, or comparison with other accounts.
 - The user may disable momentum at any time without losing historical outcomes.
 
 ### Guards
@@ -719,16 +724,18 @@ The visual experience should prioritize:
 
 The planned navigation structure:
 
-- Dashboard
+- Today
 - Projects
 - Tasks
 - Inbox
 - Daily Plan
 - Focus
-- Reflections
+- Reflect
 - Calendar
 - Settings
 - Account
+
+Overview is a view of Today, reached through a Today / Overview switch rather than a separate navigation item. Daily-plan history is reached per date and from Overview.
 
 AI is accessed through inline actions, not a navigation destination.
 
@@ -736,7 +743,7 @@ Features not implemented yet should not be presented as fully functional.
 
 ## 7.3 Dashboard Layout
 
-The dashboard should eventually include:
+The Today view should eventually include:
 
 - Welcome or daily context section.
 - Today's priorities.
@@ -744,10 +751,27 @@ The dashboard should eventually include:
 - Tasks requiring attention.
 - Progress overview.
 - Portfolio guard status.
-- Momentum status when enabled.
+- Momentum status and private streak number when enabled.
 - Quick action buttons.
 
+The Overview view should eventually include:
+
+- Private streak number and freeze bank.
+- Recent daily plans with links to their history.
+- Summary counts for completed tasks, kept MITs, focus time, and plan follow-through.
+- Recurring obstacles.
+- Focus time by project, limited to a few simple bars.
+
+The dashboard should avoid excessive charts, widget grids, and analytics that do not lead to a decision.
+
 The first milestone may use a simplified version of this layout.
+
+### Approved visual direction
+
+- Sage is the action color; apricot is reserved for the MIT.
+- Fraunces is used for display text and Inter for interface text.
+- "Reflect" is the navigation label for daily reflection and weekly review.
+- A visible, private streak number is permitted; it is never public or punitive.
 
 ---
 
@@ -943,6 +967,8 @@ The application will be considered successful when:
 21. AI proposals are validated and applied only after user approval.
 22. A free notification channel can be configured and receives deterministic reminders exactly once.
 23. A public HTTPS demo runs on free-tier services with at least two isolated accounts.
+24. Today offers separate Today and Overview views, and daily-plan history is viewable per date.
+25. When momentum is enabled, a private streak number is visible and reset messaging is neutral.
 
 ---
 
@@ -990,7 +1016,7 @@ These are potential extensions, not commitments for the initial release.
 
 # 13. Document Status
 
-**Status:** Approved scope revision (v1.2).
+**Status:** Approved scope revision (v1.3).
 
 This document establishes the product vision, technical direction, and development boundaries for ATLAS.
 
@@ -1007,3 +1033,4 @@ Requirements may be refined as implementation progresses. Changes must be docume
 | 1.0 | Initial draft | Original SRS: single-user foundation, milestones M1–M5. |
 | 1.1 | 2026-12-10 | Owner-approved scope revision: multi-account authentication with isolated data; one-level optional subtasks; daily-plan history with snapshots; planned-duration focus sessions with a persistent floating timer; portfolio guard, workload warning, and opt-in momentum with freezes and rest days; Idea Inbox; JSON/CSV export; ICS calendar export; inline-only AI; milestones renumbered to M1–M7. |
 | 1.2 | 2026-12-10 | Promoted notifications to a committed milestone (M5) using free channels (ntfy or Telegram) with a secret-protected dispatch endpoint; confirmed ICS-only calendar export; added free-tier multi-account portfolio deployment requirements, including single-origin preference, rate limits, and protection against prompt dispatch. No paid services are required. |
+| 1.3 | 2026-12-14 | Approved experience decisions: Dashboard and Daily Plan merge into Today with separate Today and Overview views; daily-plan history remains per date; a visible private momentum streak number accompanies the freeze bank; sage and apricot palette; "Reflect" navigation label; Fraunces + Inter typography. |

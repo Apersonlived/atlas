@@ -1,7 +1,7 @@
 # ATLAS Implementation Roadmap
 
-**Status:** Approved — v3, owner-confirmed 2026-12-10.  
-**Product source of truth:** `requirements.md` (ATLAS SRS v1.2, Portfolio Deployment and Notifications).  
+**Status:** Approved — v4, owner-confirmed 2026-12-14.  
+**Product source of truth:** `requirements.md` (ATLAS SRS v1.3, Experience Decisions).  
 **Engineering conventions:** `AGENTS.md`.  
 **Scope:** Single developer, Windows, incremental delivery, modular monolith, multi-account with isolated data.  
 **Non-goals:** Microservices, premature agent orchestration, shared workspaces, paid services, mobile native apps, two-way calendar sync.
@@ -12,7 +12,7 @@
 
 ## 1. Requirements alignment
 
-`requirements.md` v1.2 defines seven milestones. This roadmap follows that sequence. The 2026-12-10 revision added multi-account authentication, subtasks, plan history, planned-duration focus sessions, commitment guards, momentum, the Idea Inbox, export, ICS calendar export, and free notifications, and set a free-tier multi-account portfolio deployment target.
+`requirements.md` v1.3 defines seven milestones. This roadmap follows that sequence. The 2026-12-10 revision added multi-account authentication, subtasks, plan history, planned-duration focus sessions, commitment guards, momentum, the Idea Inbox, export, ICS calendar export, and free notifications, and set a free-tier multi-account portfolio deployment target. The 2026-12-14 revision merged Dashboard and Daily Plan into Today with a separate Overview summary, confirmed a visible private streak number, and fixed the sage palette plus Fraunces/Inter typography.
 
 | Milestone | SRS coverage | Status |
 |---|---|---|
@@ -68,7 +68,7 @@
 - **Account scoping is non-negotiable.** Every query filters by the authenticated account once auth lands.
 - **Scope control:** if a request is not in the SRS, flag it and ask.
 
-### Confirmed decisions (2026-12-10)
+### Confirmed decisions (2026-12-10, extended 2026-12-14)
 
 | Decision | Confirmed value |
 |---|---|
@@ -84,8 +84,11 @@
 | MIT | Exactly one per plan |
 | Portfolio guard | Hard block on new Active projects beyond limit (default 3); archive/hold/park alternatives |
 | Workload guard | Soft warning; never blocks |
-| Momentum | Opt-in; day kept if MIT done, rest day declared, or freeze applied |
+| Momentum | Opt-in; day kept if MIT done, rest day declared, or freeze applied; visible private streak number |
 | Freeze tokens | +1 per 5 completed planned tasks; bank cap 3; auto-applied |
+| Today / Overview | Dashboard and Daily Plan merge into Today; Overview is a separate summary view; `/plan/:date` keeps history |
+| Visual direction | Sage action color, apricot MIT highlight, warm neutral canvas; Fraunces + Inter |
+| Navigation label | "Reflect" for daily reflection and weekly review |
 | Focus sessions | Planned duration, task link, pauses, server-persisted active session, floating timer |
 | Export | JSON bundle + per-entity CSV; M3 |
 | AI surface | Inline actions only; no chat page; proposals require approval |
@@ -109,9 +112,9 @@ Build a functional, account-scoped foundation: React shell, dashboard, project/t
 ## Features
 
 - Responsive application shell and navigation.
-- M1 navigation: Dashboard, Projects, Tasks.
+- M1 navigation: Today, Projects, Tasks.
 - Later sections shown as “coming soon” or disabled.
-- Simplified dashboard: active projects, tasks requiring attention, overdue tasks, recent projects, completion progress, quick create.
+- Simplified Today view: active projects, tasks requiring attention, overdue tasks, recent projects, completion progress, quick create.
 - Project CRUD: title, description, status, priority, start date, target date, timestamps.
 - Task CRUD: title, description, optional project, status, priority, due date, estimated minutes, timestamps, completed timestamp.
 - Standalone tasks supported.
@@ -125,7 +128,7 @@ Build a functional, account-scoped foundation: React shell, dashboard, project/t
 
 ## Technical components
 
-**Frontend:** React + TypeScript + Vite, router, layout shell, Dashboard/Projects/Project Detail/Tasks pages, forms, empty/error states, typed API client, shared types, responsive CSS.
+**Frontend:** React + TypeScript + Vite, router, layout shell, Today/Projects/Project Detail/Tasks pages, forms, empty/error states, typed API client, shared types, responsive CSS.
 
 **Backend:** FastAPI app factory, Pydantic Settings, async SQLAlchemy session, models (`User`, `Session`, `Project`, `Task`), Pydantic v2 schemas, routers, services, CORS for the local frontend.
 
@@ -135,7 +138,7 @@ Build a functional, account-scoped foundation: React shell, dashboard, project/t
 
 ## Dependencies
 
-- Approved `requirements.md` v1.2 and `AGENTS.md`.
+- Approved `requirements.md` v1.3, `AGENTS.md`, and `DESIGN.md`.
 - Docker Desktop, Python venv, Node.js + pnpm, Git.
 - Baseline commit (done).
 - No auth UI, AI, or external services.
@@ -153,7 +156,7 @@ Build a functional, account-scoped foundation: React shell, dashboard, project/t
 9. **Backend tests:** CRUD, 404, 422, standalone tasks, deletion policy, ownership scoping, health.
 10. **Frontend shell:** router, layout, navigation, coming-soon states, responsive layout.
 11. **API client and types:** `VITE_API_URL`, typed project/task operations, consistent errors.
-12. **Dashboard:** active projects, attention/overdue tasks, recent projects, progress, quick create.
+12. **Today view:** active projects, attention/overdue tasks, recent projects, progress, quick create.
 13. **Projects UI:** list, create, edit, delete, detail with tasks, confirmation.
 14. **Tasks UI:** global list, create, edit, delete, status changes, project assignment, due date/priority.
 15. **Integration:** CORS, loading/empty/error states, form validation, persistence after refresh.
@@ -217,15 +220,18 @@ Help the user decide what to work on today, keep an honest plan history, split w
 - Explicit carry-forward of unfinished items.
 - One-level optional subtasks.
 - Portfolio guard on new Active projects.
-- Opt-in momentum with freeze tokens and rest days.
-- Today’s priorities on the dashboard.
+- Opt-in momentum with freeze tokens, rest days, and a visible private streak number.
+- Today view with a Today / Overview switch.
+- Overview summary: streak and freeze bank, recent plans, four plain stats, focus time by project.
+- Past plan history at `/plan/:date`.
+- Today’s priorities on the Today view.
 - Manual breakdown into smaller tasks or subtasks.
 
 ## Technical components
 
 **Backend:** models `DailyPlan`, `DailyPlanItem`, `CommitmentSettings`, `DailyOutcome`; `tasks.parent_task_id`; services for planning, carry-forward, workload, guards, momentum; endpoints.
 
-**Frontend:** Daily Plan page, task selection, MIT control, workload summary, carry-forward, subtask UI, guard messaging, momentum status, dashboard integration.
+**Frontend:** Today and Overview views, daily plan controls, past-plan history page, task selection, MIT control, workload summary, carry-forward, subtask UI, guard messaging, momentum and streak status.
 
 **Data:** plan items snapshot `task_title` and `planned_minutes`; past plans read-only; carry-forward creates new items.
 
@@ -246,12 +252,13 @@ Help the user decide what to work on today, keep an honest plan history, split w
 7. Carry-forward service.
 8. Subtask rules and parent progress.
 9. Portfolio guard service and alternatives.
-10. Momentum and freeze ledger.
-11. Daily Plan UI.
-12. Subtask UI.
-13. Dashboard “Today’s priorities”.
-14. Backend and frontend tests.
-15. Documentation.
+10. Momentum, freeze ledger, and private streak calculation.
+11. Today and Overview UI, including the Today / Overview switch.
+12. Past-plan history page at `/plan/:date`.
+13. Subtask UI.
+14. Today’s priorities and streak display on the Today view.
+15. Backend and frontend tests.
+16. Documentation.
 
 ## Acceptance criteria
 
@@ -264,6 +271,8 @@ Help the user decide what to work on today, keep an honest plan history, split w
 - Subtasks work; parent progress is visible; parents are not auto-completed.
 - Creating a new Active project beyond the limit is blocked with clear alternatives.
 - Momentum is off by default; when enabled, days are kept by MIT, rest day, or freeze.
+- When momentum is enabled, a private streak number and freeze bank are visible.
+- Overview shows past activity, recent plans, and links to read-only plan history.
 - Invalid input handled.
 - Responsive.
 
@@ -417,7 +426,7 @@ Help the user execute planned work and reflect constructively, with task-linked 
 8. Reflection service and endpoints.
 9. Reflections UI.
 10. Weekly summary and recurring obstacle queries.
-11. Dashboard integration.
+11. Overview integration for the weekly summary.
 12. Backend and frontend tests.
 13. Documentation.
 
@@ -755,7 +764,7 @@ Constraints:
 | Public deployment | A free-tier public demo expands the attack surface | HTTPS, auth, rate limits, exact CORS, no direct public Uvicorn |
 | Free-tier limits | Sleeping hosts, cold starts, database connection caps | Single-origin service, pooling, external scheduler, documented cold starts |
 | Open registration | Abuse and spam accounts on a public portfolio demo | Rate limits; optional invite code |
-| Momentum streak | Can become punitive or hollow | Opt-in, quiet, freezable, no public leaderboard |
+| Momentum streak | Can become punitive or hollow | Opt-in, quiet, freezable, private number only, no public leaderboard or countdown |
 | Portfolio guard | Hard block may frustrate | Narrow scope (new Active projects only) plus archive/hold/park alternatives |
 | Local LLM JSON | Llama 3.2 may produce malformed output | Schema-constrained output, one repair retry, timeout, manual fallback |
 | Plan snapshots | History can drift from live tasks | Snapshot title/minutes; read-only past plans |
@@ -774,3 +783,4 @@ Constraints:
 | 2026-12-05 | Initial roadmap approved; M1–M5; single-user; decisions confirmed. |
 | 2026-12-10 | Scope revision: multi-account auth, one-level subtasks, plan history, planned-duration focus, guards/momentum, Idea Inbox, export, ICS calendar, inline AI; milestones renumbered M1–M7. |
 | 2026-12-10 | Notifications committed to M5 using free channels (ntfy/Telegram) with a secret-protected dispatch endpoint; ICS confirmed as the only calendar scope; free-tier multi-account portfolio deployment target added to M3. |
+| 2026-12-14 | Experience decisions: Dashboard and Daily Plan merged into Today with a separate Overview summary; `/plan/:date` history retained; visible private streak number approved; sage/apricot palette, Reflect label, and Fraunces + Inter typography confirmed. |

@@ -11,13 +11,17 @@ Milestone 1 (Application Foundation) is in progress. The React and Python
 toolchains are scaffolded, but the API, database schema, and application UI are
 not implemented yet. Do not expect a working app.
 
-The approved scope (v1.2) is a multi-account application with isolated personal
+The approved scope (v1.3) is a multi-account application with isolated personal
 workspaces, daily planning, optional one-level subtasks, focus sessions, data
 export, ICS calendar export, free mobile notifications, and inline AI
 assistance. Authentication is implemented in Milestone 3; Milestone 1 uses a
 bootstrap account. The deployment target is a free-tier public portfolio demo.
 
-- `requirements.md` — product requirements (source of truth, v1.2).
+The approved UX merges Dashboard and Daily Plan into a Today view with a
+separate Overview summary, keeps daily-plan history, and uses sage, apricot,
+Fraunces, and Inter as defined in `DESIGN.md`.
+
+- `requirements.md` — product requirements (source of truth, v1.3).
 - `AGENTS.md` — engineering instructions and conventions.
 - `ROADMAP.md` — milestone roadmap and confirmed engineering decisions.
 - `DESIGN.md` — UX/UI design specification.
@@ -30,6 +34,7 @@ bootstrap account. The deployment target is a free-tier public portfolio demo.
 | Backend | Python + FastAPI + Pydantic v2 |
 | Database | PostgreSQL + SQLAlchemy 2.0 + Alembic + psycopg 3 |
 | Authentication | Session cookies + Argon2id |
+| Typography | Fraunces + Inter (self-hosted) |
 | Calendar export | ICS |
 | Notifications | ntfy or Telegram (free) |
 | Infrastructure | Docker Compose for PostgreSQL |

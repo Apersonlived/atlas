@@ -1,10 +1,12 @@
 # ATLAS — UX/UI Design Specification
 
-**Status:** Design proposal for owner approval. No application code is changed by this document.  
-**Product source of truth:** `requirements.md` (v1.2).  
+**Status:** Approved v1.1 — owner decisions confirmed 2026-12-14. No application code is changed by this document.  
+**Product source of truth:** `requirements.md` (v1.3).  
 **Engineering conventions:** `AGENTS.md`.  
 **Scope of this document:** Experience architecture, page design, flows, visual system, responsive behavior, and states.  
 **Audience:** Implementers of Milestones 1–7.
+
+**Confirmed on 2026-12-14:** merge Dashboard and Daily Plan into Today with separate Today and Overview views; keep daily-plan history at `/plan/:date`; sage palette; "Reflect" label; visible private streak number; Fraunces + Inter typography.
 
 > Where this document and `requirements.md` disagree, `requirements.md` wins. This document proposes *how* the product looks and behaves, not *what* it must do.
 
@@ -42,7 +44,7 @@ The proposed list is a good instinct, but it omits four SRS destinations and spl
 
 | Proposed area | SRS equivalent | Decision | Why |
 |---|---|---|---|
-| Dashboard / Today | §3.1 Dashboard + §3.4 Daily Planning | **Merge into "Today"**, with today's plan embedded and `/plan/:date` for history | The dashboard exists to answer "what now?". A separate Daily Plan page would duplicate the same decision. History stays reachable by date. |
+| Dashboard / Today | §3.1 Dashboard + §3.4 Daily Planning | **Merge the default landing into "Today"**, with a **Today / Overview** switch and `/plan/:date` for daily history | Today answers "what now?"; Overview answers "how has it been going?". One landing page, two distinct views, no duplicated decision screen. |
 | Projects | §3.2 Project Management | Keep as **Projects** | Matches the SRS and the user's mental model. |
 | Project details | §3.2 (detail view) | Keep as **nested route**, not a nav item | Detail pages should never appear in the sidebar. |
 | Tasks | §3.3 Task Management | Keep as **Tasks**; task detail is a side panel on desktop | Always-available capture and review. |
@@ -60,6 +62,8 @@ The proposed list is a good instinct, but it omits four SRS destinations and spl
 | Destination | Route | Milestone | M1 state |
 |---|---|---|---|
 | Today | `/` | M1 (simplified) → M2 (plan) | Functional |
+| Overview | `/overview` | M2 (basic) → M4 (past activity) | Disabled + "Coming soon" |
+| Daily Plan history | `/plan/:date` | M2 | Disabled + "Coming soon" |
 | Projects | `/projects` | M1 | Functional |
 | Project detail | `/projects/:projectId` | M1 | Functional |
 | Tasks | `/tasks` | M1 | Functional |
@@ -137,11 +141,12 @@ Keyboard (desktop, optional but recommended): `n` opens new task, `Esc` closes p
 
 ```
 /                       Today
+/overview               Overview (past activity and portfolio summary)
 /projects               Projects list
 /projects/:id           Project detail
 /tasks                  Global tasks
 /tasks?task=:id         Task detail panel (deep-linkable)
-/plan/:date             Daily plan (today = embedded in /)
+/plan/:date             Daily plan history (today = embedded in /)
 /focus                  Focus workspace
 /focus/:sessionId       Active or completed session
 /reflect                Daily reflection + weekly view
@@ -166,7 +171,8 @@ Each page below lists: purpose contribution, layout, components, primary action,
 **Layout (M2 complete)**
 
 ```
-Good morning, Sam.                         Fri, Dec 11
+[ Today | Overview ]                                Fri, Dec 11
+Good morning, Sam.
 One thing that matters today
 ┌──────────────────────────────────────────────────────┐
 │ ◉ Ship the project settings page                     │
@@ -188,17 +194,20 @@ Needs attention                                       5
 Active projects                            2 of 3
   Website refresh            6/9 tasks   ▓▓▓▓▓░░░
   Career portfolio           2/7 tasks   ▓▓░░░░░░
+
+Momentum (opt-in)              12-day streak · 2 freezes
 ```
 
 **Components**
 
+- Segmented control: **Today · Overview**. Both are deep-linkable, so the browser back button and bookmarks work.
 - Greeting + date (date is not a heading; small and muted).
 - MIT card: one per day, apricot accent edge, task title, estimate, project chip, "Start focus".
 - Today's plan list: checkbox, title, planned minutes, overflow menu.
 - Capacity bar: thin, sage under capacity, amber over; text total beside it.
 - Attention list: max 5 rows, overdue first, then due today. "View all" link.
 - Active projects strip: max 3, title + completed/total + thin progress bar.
-- Momentum chip (opt-in only): small "Kept" / "Rest day" / "Freeze used" label. No streak count on the dashboard.
+- Momentum strip (opt-in only): current streak number and freeze bank, e.g. "12-day streak · 2 freezes", plus today's state (Kept / Rest day / Freeze used). Private to the account: no sharing, no countdown, no red reset.
 - Active focus pill when a session is running.
 - Inline plan entry point: "Plan today" when no plan exists.
 
@@ -207,6 +216,56 @@ Active projects                            2 of 3
 **Deliberately absent:** charts, weekly graph, notification feed, AI chat, multiple metric cards.
 
 **M1 simplified state:** greeting, quick create, attention tasks, active projects, progress. No MIT/plan/capacity until M2; show a quiet "Daily planning arrives in the next milestone" placeholder only if needed.
+
+**Streak rules reflected in the UI:** the number is encouraging, never coercive. It sits at the bottom of the page, not at the top. A rest day or freeze keeps it intact quietly. After a miss it reads "Streak restarted today" in neutral text, never "You lost your streak" and never with a countdown.
+
+---
+
+### 3.1.1 Overview (`/overview`)
+
+**Contribution to ATLAS:** Answers "how has it been going?" — the summary half of the old dashboard. It gives the user evidence for adjusting plans without becoming an analytics product.
+
+Reached from the Today segmented control; no separate sidebar item.
+
+**Layout**
+
+```
+[ Today | Overview ]                              Last 30 days ▾
+
+Momentum                                   12-day streak
+● ● ● ○ ● ● ● ◌ ● ● ● ●            2 freezes banked
+Dec 1                         Dec 14
+
+This week
+  MITs kept              4 of 5
+  Tasks completed        17
+  Focus time             6h 40m
+  Plan follow-through    82%
+
+Focus time by project
+  Website refresh        ▓▓▓▓▓▓░░   4h 20m
+  Career portfolio       ▓▓░░░░░░   1h 15m
+
+Recent plans
+  Dec 13 · 3 tasks · MIT done · 2h 05m        →
+  Dec 12 · rest day                            →
+  Dec 11 · 4 tasks · freeze applied            →
+```
+
+**Components**
+
+- Period switcher: 7 / 30 / 90 days. No custom range.
+- Momentum strip: 14 or 30 day dots (kept / rest / freeze / missed), streak number, freeze bank. Dots are a private calendar, not a leaderboard.
+- Four plain stats: MITs kept, tasks completed, focus time, plan follow-through.
+- Focus time by project: max four thin horizontal bars with minute labels. No donuts, no line charts, no comparisons.
+- Recent plans list: date, task count, MIT state, planned minutes; links to `/plan/:date`.
+- Recurring obstacles (M4): two or three deterministic sentences from reflections.
+
+**Primary action:** Open a past plan or adjust the next plan based on the pattern.
+
+**Deliberately absent:** heatmaps, goal rings, percentage gauges, weekly line charts, social comparison, "productivity score".
+
+**Why this is not an excessive dashboard:** it is one scrollable summary reached on demand, it shows four numbers and one bar list, and every element links back to a decision.
 
 ---
 
@@ -309,12 +368,12 @@ Completed (4)                                                        ⌄
 
 **Contribution:** Turns a backlog into a promise the day can keep. It is where the workload guard and MIT rule become visible.
 
-**When today:** embedded at the top of Today.  
-**When another date:** standalone page reached from the date strip or plan history. Past dates are read-only.
+**When today:** embedded at the top of Today, with the same controls.  
+**When another date:** standalone page reached from the date strip or from **Overview → Recent plans**. Past dates are read-only.
 
 **Layout**
 
-- Date strip: previous / today / next, plus a "History" link (M2).
+- Date strip: previous / today / next, plus a date picker and a "Past plans" link to Overview.
 - Capacity: "Planned 2h 05m of 3h" + bar; over-capacity uses amber, never red.
 - MIT slot: exactly one; choosing another moves the badge, never duplicates.
 - Selected tasks: title, planned minutes (editable), project, remove.
@@ -519,6 +578,16 @@ The guard never blocks edits, completion, or deletion of existing work.
 3. Confirm → optimistic removal, toast with Undo (10 seconds).
 4. Undo restores the project and its task associations.
 
+### Flow J — Review past activity (M2/M4)
+
+1. Today → segmented control → Overview.
+2. Choose 7 / 30 / 90 days.
+3. Read the streak number, freeze bank, four stats, focus bars, and recurring obstacles.
+4. Open a recent plan → `/plan/:date` read-only view.
+5. Return to Today and adjust today's plan if the pattern suggests it.
+
+Edge case: no history → Overview shows one calm empty state and a "Plan today" action, never zero-filled charts.
+
 ---
 
 ## 5. Design system
@@ -556,7 +625,7 @@ The guard never blocks edits, completion, or deletion of existing work.
 | UI + body | **Inter** (variable) | system-ui, Segoe UI, sans-serif | Excellent at small sizes |
 | Timer numerals | **Inter**, tabular figures | same | Stable width, no jitter |
 
-Both are free and self-hostable. **Dependency note:** adding font packages requires owner approval under `AGENTS.md`; until approved, ship the fallback stack. Do not load fonts from a third-party CDN in production (privacy and cold-start cost).
+Both are free and self-hostable, and **approved for ATLAS** (owner decision, 2026-12-14). Self-host through the build pipeline; do not load them from a third-party CDN in production (privacy and cold-start cost). Ship the fallback stack first so the app is readable before the font assets land.
 
 ### 6.2 Scale
 
@@ -676,6 +745,7 @@ Priority uses a small dot plus a text label: Low `#A8A199`, Medium `#C98A3E`, Hi
 | Navigation | Full sidebar | Icon rail | Bottom tabs + More sheet |
 | Page header | Title left, actions right | Same | Title + icon action |
 | Today | MIT + plan + attention in one column; projects strip | One column | Stacked; projects collapsed after 2 |
+| Overview | Stats in two columns; bars full width | One column | Stacked; period switcher stays visible |
 | Projects | List rows | List rows | Card rows; filters in a sheet |
 | Tasks | List + right detail panel | List + narrow panel | Full-page detail; sticky quick add |
 | Project detail | Two-column header + tasks | Stacked header | Stacked; actions in kebab |
@@ -707,7 +777,8 @@ Each has one sentence, one action, and at most one small illustration.
 |---|---|---|
 | Today (no projects) | "Let's give the day a shape. Start with one project." | Create project |
 | Today (no plan) | "Nothing planned yet. Pick one thing that matters." | Plan today |
-| Projects | "No projects yet. A project is just a outcome with a name." | New project |
+| Overview (no history) | "A few planned days and this page starts to mean something." | Plan today |
+| Projects | "No projects yet. A project is just an outcome with a name." | New project |
 | Project tasks | "This project is empty. What's the first small step?" | Add task |
 | Tasks | "Nothing waiting. Add a task when something comes up." | New task |
 | Inbox | "Nothing parked. Drop ideas here instead of chasing them." | Focus input |
@@ -741,6 +812,7 @@ Each has one sentence, one action, and at most one small illustration.
 | Screen | Core question answered | ATLAS principle served |
 |---|---|---|
 | Today | What matters now? | Action over planning; clarity over complexity |
+| Overview | How has it been going? | Reflection and honest adjustment |
 | Projects | What am I committed to? | Realistic productivity; portfolio honesty |
 | Project detail | What is the next step here? | Action over planning |
 | Tasks | What is left, and what's next? | Clarity; capture without friction |
@@ -760,7 +832,7 @@ Together they form one loop: **capture → commit → focus → reflect → adju
 - No UI framework or CSS-in-JS library. Plain CSS with custom properties, following existing conventions.
 - No state-management library until local state demonstrably fails.
 - No icon package: inline SVG set, 20 px, 1.75 stroke.
-- Fonts require approval; fallback stack must look acceptable on day one.
+- Typography is approved: Fraunces + Inter, self-hosted. Fallback stack must look acceptable before font assets land.
 - No dark mode, command palette, charts, or animation library in the initial release.
 - Every page must ship its empty, loading, and error state with the happy path.
 - Unimplemented routes remain disabled and labeled; never fake functionality.
@@ -769,13 +841,21 @@ Together they form one loop: **capture → commit → focus → reflect → adju
 
 ---
 
-## 13. Open items for owner decision
+## 13. Confirmed decisions and remaining open items
 
-1. **Fonts:** approve Fraunces + Inter (self-hosted), or use the system stack for M1.
-2. **Today consolidation:** approve merging Dashboard and Daily Plan into Today, with history at `/plan/:date`.
-3. **Momentum visibility:** confirm the dashboard shows only a calm status chip (no streak count). The SRS allows a streak concept but forbids public or punitive display.
-4. **Reflect naming:** approve "Reflect" as the nav label for Daily Reflection + weekly review.
-5. **Accent direction:** approve sage as the action color and apricot as the MIT highlight; alternatives are clay or dusty blue.
+**Confirmed 2026-12-14**
+
+1. **Today consolidation:** Dashboard and Daily Plan merge into Today, with a Today / Overview switch. Daily-plan history stays at `/plan/:date`; past-activity summaries live in Overview.
+2. **Momentum visibility:** a visible, private streak number is required, alongside the freeze bank. It is never public, never punitive, and never paired with a countdown.
+3. **Reflect naming:** "Reflect" is the nav label for daily reflection + weekly review.
+4. **Accent:** sage is the action color; apricot is reserved for the MIT.
+5. **Fonts:** Fraunces for display, Inter for UI, self-hosted.
+
+**Still open**
+
+1. Which four stats Overview shows first. The proposal is MITs kept, tasks completed, focus time, plan follow-through.
+2. Whether Overview's default period is 7 or 30 days.
+3. Whether the 14-day or 30-day momentum dot strip is the default.
 
 ---
 
