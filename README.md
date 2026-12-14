@@ -7,9 +7,10 @@ your progress without punishment or unnecessary complexity.
 
 ## Project status
 
-Milestone 1 (Application Foundation) is in progress. The React and Python
-toolchains are scaffolded, but the API, database schema, and application UI are
-not implemented yet. Do not expect a working app.
+Milestone 1 (Application Foundation) is in progress. The backend skeleton,
+user-scoped PostgreSQL schema, migrations, and health endpoints are in place.
+Project and task CRUD and the application UI are still being built, so do not
+expect a working app yet.
 
 The approved scope (v1.3) is a multi-account application with isolated personal
 workspaces, daily planning, optional one-level subtasks, focus sessions, data
@@ -53,9 +54,9 @@ atlas/
   DESIGN.md
   README.md
   .env.example
-  backend/            # FastAPI app (app/, alembic/, tests/) — in progress
+  backend/            # FastAPI app, Alembic migrations, tests
   frontend/           # React + Vite app
-  infra/              # docker-compose.yml for PostgreSQL — added in M1
+  infra/              # docker-compose.yml for PostgreSQL
   app.py              # legacy ANCHOR Streamlit prototype (reference only)
   database.py         # legacy ANCHOR SQLite layer (reference only)
 ```
@@ -70,6 +71,8 @@ extend them.
 - Node.js 24+ and pnpm 10+
 - Docker Desktop with Docker Compose (for PostgreSQL)
 - Git
+
+A native PostgreSQL 18+ instance also works if you prefer not to use Docker.
 
 ## Setup
 
@@ -93,7 +96,29 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### 3. Frontend
+### 3. PostgreSQL
+
+```powershell
+docker compose -f infra/docker-compose.yml up -d
+```
+
+Compose creates the `atlas` role and database from `.env`. If you run
+PostgreSQL natively instead, create the same role and database and keep
+`DATABASE_URL` in sync with it.
+
+### 4. Migrations and bootstrap account
+
+```powershell
+cd backend
+.\.venv\Scripts\Activate.ps1
+alembic upgrade head
+python -m app.cli.bootstrap
+```
+
+The bootstrap command is idempotent. It creates the Milestone 1 account that
+owns all data until authentication lands in Milestone 3.
+
+### 5. Frontend
 
 ```powershell
 cd frontend
@@ -101,30 +126,28 @@ pnpm install
 pnpm dev
 ```
 
-### 4. PostgreSQL
-
-```powershell
-docker compose -f infra/docker-compose.yml up -d
-```
-
-`infra/docker-compose.yml` is added during Milestone 1.
-
-## Planned commands
-
-These become available as Milestone 1 lands:
+## Commands
 
 | Task | Command |
 |---|---|
-| Run the backend | `cd backend; .\.venv\Scripts\Activate.ps1; uvicorn app.main:app --reload --port 8000` |
+| Run the backend | `cd backend; .\.venv\Scripts\Activate.ps1; uvicorn app.main:app --reload --port 8000 --loop app.core.loop:selector_loop_factory` |
 | Backend tests | `cd backend; .\.venv\Scripts\Activate.ps1; pytest -v` |
-| Migrations | `cd backend; .\.venv\Scripts\Activate.ps1; alembic upgrade head` |
+| Apply migrations | `cd backend; .\.venv\Scripts\Activate.ps1; alembic upgrade head` |
+| Roll back one migration | `cd backend; .\.venv\Scripts\Activate.ps1; alembic downgrade -1` |
+| Create or confirm the bootstrap account | `cd backend; .\.venv\Scripts\Activate.ps1; python -m app.cli.bootstrap` |
 | Run the frontend | `cd frontend; pnpm dev` |
 | Frontend checks | `cd frontend; pnpm build; pnpm lint; pnpm test` |
 
+psycopg's async driver cannot use Windows' default Proactor event loop, so the
+backend command selects a selector loop explicitly. Linux deployments use a
+selector loop by default and do not need the flag.
+
+`GET /health` reports liveness. `GET /health/db` checks the database connection
+and returns `503` when it is unavailable.
+
 ## Not yet available
 
-- API routes (`/projects`, `/tasks`, `/health`), migrations, and the dashboard.
-- Project and task CRUD in the UI.
+- Project and task API routes and the Today, Projects, and Tasks UI.
 - Login and registration (Milestone 3).
 - Daily planning, subtasks, focus sessions, reflections, momentum, export,
   calendar, notifications, and AI assistance (later milestones).

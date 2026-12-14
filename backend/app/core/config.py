@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     frontend_port: int = 5173
     frontend_origin: str = "http://localhost:5173"
 
+    # Milestone 1 uses a bootstrap account instead of a login flow.
+    bootstrap_email: str = "owner@atlas.local"
+
 
 @lru_cache
 def get_settings() -> Settings:

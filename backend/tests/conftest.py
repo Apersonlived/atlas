@@ -16,7 +16,10 @@ os.environ.setdefault(
 )
 
 from app.core.config import Settings  # noqa: E402
+from app.core.loop import install_selector_policy  # noqa: E402
 from app.main import create_app  # noqa: E402
+
+install_selector_policy()
 
 
 @pytest.fixture
