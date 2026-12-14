@@ -13,4 +13,5 @@ pydantic-settings==2.16.3
 
 # Tests
 pytest==9.2.0
+anyio==4.16.0
 httpx==0.28.1

@@ -18,7 +18,12 @@ def get_engine() -> AsyncEngine:
     """Create the async engine lazily so importing the app does not connect."""
 
     settings = get_settings()
-    return create_async_engine(settings.database_url, pool_pre_ping=True)
+    return create_async_engine(
+        settings.database_url,
+        pool_pre_ping=True,
+        # Return timestamptz values in UTC regardless of the server's locale.
+        connect_args={"options": "-c timezone=UTC"},
+    )
 
 
 @lru_cache

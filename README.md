@@ -8,8 +8,8 @@ your progress without punishment or unnecessary complexity.
 ## Project status
 
 Milestone 1 (Application Foundation) is in progress. The backend skeleton,
-user-scoped PostgreSQL schema, migrations, and health endpoints are in place.
-Project and task CRUD and the application UI are still being built, so do not
+user-scoped PostgreSQL schema, migrations, project/task CRUD APIs, and health
+endpoints are in place. The application UI is still being built, so do not
 expect a working app yet.
 
 The approved scope (v1.3) is a multi-account application with isolated personal
@@ -142,12 +142,23 @@ psycopg's async driver cannot use Windows' default Proactor event loop, so the
 backend command selects a selector loop explicitly. Linux deployments use a
 selector loop by default and do not need the flag.
 
+Backend tests use an isolated `atlas_test` database and never touch `atlas`.
+Create it once:
+
+```powershell
+docker compose exec db createdb -U atlas atlas_test
+```
+
+With a native PostgreSQL server, run `createdb -U atlas atlas_test` instead.
+Set `TEST_DATABASE_URL` to override the test connection. Tests apply migrations
+automatically.
+
 `GET /health` reports liveness. `GET /health/db` checks the database connection
 and returns `503` when it is unavailable.
 
 ## Not yet available
 
-- Project and task API routes and the Today, Projects, and Tasks UI.
+- The Today, Projects, and Tasks UI and frontend API client.
 - Login and registration (Milestone 3).
 - Daily planning, subtasks, focus sessions, reflections, momentum, export,
   calendar, notifications, and AI assistance (later milestones).
