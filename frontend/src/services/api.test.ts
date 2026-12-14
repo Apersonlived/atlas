@@ -1,0 +1,108 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { api, ApiError, errorMessage } from './api'
+
+function mockFetch(response: Response | Error) {
+  const fetchMock = vi.fn<typeof fetch>()
+  if (response instanceof Error) {
+    fetchMock.mockRejectedValue(response)
+  } else {
+    fetchMock.mockResolvedValue(response)
+  }
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('api client', () => {
+  it('builds project filter query strings and includes credentials', async () => {
+    const fetchMock = mockFetch(jsonResponse([]))
+
+    await api.listProjects({ status: 'Active', sort: 'target_date' })
+
+    expect(fetchMock).toHaveBeenCalledOnce()
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe(
+      'http://localhost:8000/projects?status=Active&sort=target_date',
+    )
+    expect(init?.credentials).toBe('include')
+  })
+
+  it('sends JSON bodies for task updates', async () => {
+    const fetchMock = mockFetch(
+      jsonResponse({
+        id: 1,
+        title: 'Ship it',
+        status: 'Completed',
+      }),
+    )
+
+    await api.updateTask(1, { status: 'Completed' })
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('http://localhost:8000/tasks/1')
+    expect(init?.method).toBe('PATCH')
+    expect(new Headers(init?.headers).get('Content-Type')).toBe(
+      'application/json',
+    )
+    expect(init?.body).toBe(JSON.stringify({ status: 'Completed' }))
+  })
+
+  it('returns undefined for 204 responses', async () => {
+    mockFetch(new Response(null, { status: 204 }))
+
+    await expect(api.deleteTask(9)).resolves.toBeUndefined()
+  })
+
+  it('surfaces string error details', async () => {
+    mockFetch(jsonResponse({ detail: 'Task not found.' }, 404))
+
+    const error = await api.deleteTask(9).catch((cause: unknown) => cause)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(404)
+    expect(errorMessage(error)).toBe('Task not found.')
+  })
+
+  it('gives validation errors a readable message', async () => {
+    mockFetch(
+      jsonResponse(
+        { detail: [{ loc: ['body', 'title'], msg: 'Field required' }] },
+        422,
+      ),
+    )
+
+    const error = await api.createTask({ title: '' }).catch(
+      (cause: unknown) => cause,
+    )
+
+    expect(errorMessage(error)).toBe('Please check the highlighted fields.')
+  })
+
+  it('falls back to a status message for non-JSON errors', async () => {
+    mockFetch(new Response('gateway error', { status: 502 }))
+
+    const error = await api.listTasks().catch((cause: unknown) => cause)
+
+    expect(errorMessage(error)).toBe('That request failed (502). Try again.')
+  })
+
+  it('explains an unreachable backend', async () => {
+    mockFetch(new TypeError('Failed to fetch'))
+
+    const error = await api.listTasks().catch((cause: unknown) => cause)
+
+    expect(errorMessage(error)).toBe(
+      'Could not reach the server. Check that ATLAS is running.',
+    )
+  })
+})

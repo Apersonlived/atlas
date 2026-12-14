@@ -1,0 +1,178 @@
+import type {
+  Project,
+  ProjectCreateInput,
+  ProjectFilters,
+  ProjectUpdateInput,
+  Task,
+  TaskCreateInput,
+  TaskFilters,
+  TaskUpdateInput,
+} from '../types/models'
+
+const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(
+  /\/$/,
+  '',
+)
+
+type QueryValue = string | number | boolean | undefined
+
+export class ApiError extends Error {
+  readonly status: number
+  readonly detail: string
+
+  constructor(status: number, detail: string) {
+    super(detail)
+    this.name = 'ApiError'
+    this.status = status
+    this.detail = detail
+  }
+}
+
+function queryString(values: Record<string, QueryValue>): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(values)) {
+    if (value !== undefined) {
+      search.set(key, String(value))
+    }
+  }
+  const query = search.toString()
+  return query ? `?${query}` : ''
+}
+
+async function errorDetail(response: Response): Promise<string> {
+  try {
+    const body: unknown = await response.json()
+    if (typeof body === 'object' && body !== null && 'detail' in body) {
+      const detail = (body as { detail: unknown }).detail
+      if (typeof detail === 'string') {
+        return detail
+      }
+      if (Array.isArray(detail)) {
+        return 'Please check the highlighted fields.'
+      }
+    }
+  } catch {
+    // A non-JSON error body falls back to the status message.
+  }
+  return `That request failed (${response.status}). Try again.`
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers)
+  if (init.body !== undefined) {
+    headers.set('Content-Type', 'application/json')
+  }
+
+  const response = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers,
+    credentials: 'include',
+  })
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await errorDetail(response))
+  }
+
+  if (response.status === 204) {
+    return undefined as T
+  }
+
+  return (await response.json()) as T
+}
+
+export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    return error.detail
+  }
+  if (error instanceof TypeError) {
+    return 'Could not reach the server. Check that ATLAS is running.'
+  }
+  if (error instanceof Error) {
+    return error.message
+  }
+  return 'Something went wrong. Try again.'
+}
+
+export const api = {
+  listProjects(filters: ProjectFilters = {}): Promise<Project[]> {
+    return request<Project[]>(
+      `/projects${queryString({
+        status: filters.status,
+        priority: filters.priority,
+        sort: filters.sort,
+      })}`,
+    )
+  },
+
+  getProject(projectId: number): Promise<Project> {
+    return request<Project>(`/projects/${projectId}`)
+  },
+
+  createProject(payload: ProjectCreateInput): Promise<Project> {
+    return request<Project>('/projects', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  updateProject(
+    projectId: number,
+    payload: ProjectUpdateInput,
+  ): Promise<Project> {
+    return request<Project>(`/projects/${projectId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  deleteProject(projectId: number): Promise<void> {
+    return request<void>(`/projects/${projectId}`, { method: 'DELETE' })
+  },
+
+  listProjectTasks(
+    projectId: number,
+    filters: Pick<TaskFilters, 'status' | 'priority' | 'sort'> = {},
+  ): Promise<Task[]> {
+    return request<Task[]>(
+      `/projects/${projectId}/tasks${queryString({
+        status: filters.status,
+        priority: filters.priority,
+        sort: filters.sort,
+      })}`,
+    )
+  },
+
+  listTasks(filters: TaskFilters = {}): Promise<Task[]> {
+    return request<Task[]>(
+      `/tasks${queryString({
+        status: filters.status,
+        priority: filters.priority,
+        project_id: filters.project_id,
+        standalone: filters.standalone,
+        sort: filters.sort,
+      })}`,
+    )
+  },
+
+  getTask(taskId: number): Promise<Task> {
+    return request<Task>(`/tasks/${taskId}`)
+  },
+
+  createTask(payload: TaskCreateInput): Promise<Task> {
+    return request<Task>('/tasks', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  updateTask(taskId: number, payload: TaskUpdateInput): Promise<Task> {
+    return request<Task>(`/tasks/${taskId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  deleteTask(taskId: number): Promise<void> {
+    return request<void>(`/tasks/${taskId}`, { method: 'DELETE' })
+  },
+}

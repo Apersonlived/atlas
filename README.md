@@ -9,8 +9,9 @@ your progress without punishment or unnecessary complexity.
 
 Milestone 1 (Application Foundation) is in progress. The backend skeleton,
 user-scoped PostgreSQL schema, migrations, project/task CRUD APIs, and health
-endpoints are in place. The application UI is still being built, so do not
-expect a working app yet.
+endpoints are in place. The React application shell now provides the Today,
+Projects, and Tasks views against those APIs. Other navigation sections are
+visible but disabled until their milestones land.
 
 The approved scope (v1.3) is a multi-account application with isolated personal
 workspaces, daily planning, optional one-level subtasks, focus sessions, data
@@ -126,6 +127,10 @@ pnpm install
 pnpm dev
 ```
 
+Vite reads `VITE_API_URL` from the repository `.env` (configured through
+`envDir`). If it is unset, the client falls back to `http://localhost:8000`.
+Start the backend first so the Today, Projects, and Tasks views can load data.
+
 ## Commands
 
 | Task | Command |
@@ -158,10 +163,11 @@ and returns `503` when it is unavailable.
 
 ## Not yet available
 
-- The Today, Projects, and Tasks UI and frontend API client.
 - Login and registration (Milestone 3).
 - Daily planning, subtasks, focus sessions, reflections, momentum, export,
   calendar, notifications, and AI assistance (later milestones).
+- Focus, Reflect, Inbox, Calendar, and Settings screens. Their navigation items
+  are disabled and marked "Coming in a later milestone".
 
 ## Verification
 

@@ -1,0 +1,211 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink } from 'react-router-dom'
+import {
+  CalendarIcon,
+  CompassIcon,
+  FocusIcon,
+  InboxIcon,
+  MoreIcon,
+  ProjectsIcon,
+  ReflectIcon,
+  SettingsIcon,
+  TasksIcon,
+  TodayIcon,
+} from './Icons'
+
+const primaryItems = [
+  { to: '/', label: 'Today', icon: TodayIcon, end: true, enabled: true },
+  { to: '/projects', label: 'Projects', icon: ProjectsIcon, enabled: true },
+  { to: '/tasks', label: 'Tasks', icon: TasksIcon, enabled: true },
+  { to: '/focus', label: 'Focus', icon: FocusIcon, enabled: false },
+  { to: '/reflect', label: 'Reflect', icon: ReflectIcon, enabled: false },
+]
+
+const secondaryItems = [
+  { to: '/inbox', label: 'Inbox', icon: InboxIcon, enabled: false },
+  { to: '/calendar', label: 'Calendar', icon: CalendarIcon, enabled: false },
+]
+
+const moreItems = [
+  { label: 'Reflect', icon: ReflectIcon },
+  { label: 'Inbox', icon: InboxIcon },
+  { label: 'Calendar', icon: CalendarIcon },
+  { label: 'Settings', icon: SettingsIcon },
+]
+
+const COMING_SOON = 'Coming in a later milestone'
+
+function navClass({ isActive }: { isActive: boolean }) {
+  return isActive ? 'nav__link nav__link--active' : 'nav__link'
+}
+
+export function Sidebar() {
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = moreRef.current
+    if (!dialog) {
+      return
+    }
+
+    if (moreOpen && !dialog.open) {
+      dialog.showModal()
+    } else if (!moreOpen && dialog.open) {
+      dialog.close()
+    }
+  }, [moreOpen])
+
+  return (
+    <>
+      <aside className="sidebar">
+        <Link to="/" className="brand" aria-label="ATLAS home" title="ATLAS">
+          <span className="brand__mark">
+            <CompassIcon size={22} />
+          </span>
+          <span className="brand__word">ATLAS</span>
+        </Link>
+
+        <nav className="nav" aria-label="Primary">
+          <ul className="nav__list">
+            {primaryItems.map((item) => {
+              const Icon = item.icon
+              return (
+                <li key={item.label}>
+                  {item.enabled ? (
+                    <NavLink
+                      to={item.to}
+                      end={item.end}
+                      className={navClass}
+                      aria-label={item.label}
+                      title={item.label}
+                    >
+                      <Icon />
+                      <span className="nav__label">{item.label}</span>
+                    </NavLink>
+                  ) : (
+                    <span
+                      className="nav__link nav__link--disabled"
+                      role="link"
+                      aria-disabled="true"
+                      aria-label={`${item.label} — ${COMING_SOON}`}
+                      title={`${item.label} — ${COMING_SOON}`}
+                    >
+                      <Icon />
+                      <span className="nav__label">{item.label}</span>
+                    </span>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+
+          <div className="nav__divider" role="separator" />
+
+          <ul className="nav__list">
+            {secondaryItems.map((item) => {
+              const Icon = item.icon
+              return (
+                <li key={item.label}>
+                  <span
+                    className="nav__link nav__link--disabled"
+                    role="link"
+                    aria-disabled="true"
+                    aria-label={`${item.label} — ${COMING_SOON}`}
+                    title={`${item.label} — ${COMING_SOON}`}
+                  >
+                    <Icon />
+                    <span className="nav__label">{item.label}</span>
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </nav>
+
+        <div className="sidebar__footer">
+          <span
+            className="nav__link nav__link--disabled"
+            role="link"
+            aria-disabled="true"
+            aria-label={`Settings — ${COMING_SOON}`}
+            title={`Settings — ${COMING_SOON}`}
+          >
+            <SettingsIcon />
+            <span className="nav__label">Settings</span>
+          </span>
+        </div>
+      </aside>
+
+      <nav className="bottom-nav" aria-label="Primary">
+        <NavLink to="/" end className="bottom-nav__link">
+          <TodayIcon />
+          <span>Today</span>
+        </NavLink>
+        <NavLink to="/projects" className="bottom-nav__link">
+          <ProjectsIcon />
+          <span>Projects</span>
+        </NavLink>
+        <NavLink to="/tasks" className="bottom-nav__link">
+          <TasksIcon />
+          <span>Tasks</span>
+        </NavLink>
+        <span
+          className="bottom-nav__link bottom-nav__link--disabled"
+          aria-disabled="true"
+          title={COMING_SOON}
+        >
+          <FocusIcon />
+          <span>Focus</span>
+        </span>
+        <button
+          type="button"
+          className="bottom-nav__link"
+          onClick={() => setMoreOpen(true)}
+        >
+          <MoreIcon />
+          <span>More</span>
+        </button>
+      </nav>
+
+      <dialog
+        ref={moreRef}
+        className="more-sheet"
+        onClose={() => setMoreOpen(false)}
+        onClick={(event) => {
+          if (event.target === moreRef.current) {
+            setMoreOpen(false)
+          }
+        }}
+      >
+        <div className="more-sheet__panel">
+          <h2>More</h2>
+          <ul className="more-sheet__list">
+            {moreItems.map((item) => {
+              const Icon = item.icon
+              return (
+                <li key={item.label}>
+                  <span
+                    className="more-sheet__item more-sheet__item--disabled"
+                    aria-disabled="true"
+                  >
+                    <Icon />
+                    <span>{item.label}</span>
+                    <span className="more-sheet__soon">Soon</span>
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={() => setMoreOpen(false)}
+          >
+            Close
+          </button>
+        </div>
+      </dialog>
+    </>
+  )
+}
