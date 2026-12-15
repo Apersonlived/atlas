@@ -23,11 +23,13 @@ function BaseIcon({ size = 20, children }: IconProps & { children: ReactNode }) 
   )
 }
 
-export function CompassIcon({ size }: IconProps) {
+export function AtlasMarkIcon({ size }: IconProps) {
   return (
     <BaseIcon size={size}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="m15.5 8.5-2 5-5 2 2-5z" />
+      {/* An open atlas: a map with a route toward one destination. */}
+      <path d="M4 6.8c2.5-1 5-1 8 .2 3-1.2 5.5-1.2 8-.2v11c-2.5-1-5-1-8 .2-3-1.2-5.5-1.2-8-.2z" />
+      <path d="M7.5 14.2c1.4-1.7 2.7-3 4.3-3.8 1-.5 2.3-.7 3.7-.8" />
+      <circle cx="15.8" cy="9.3" r="1.15" fill="currentColor" stroke="none" />
     </BaseIcon>
   )
 }

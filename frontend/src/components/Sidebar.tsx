@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import {
+  AtlasMarkIcon,
   CalendarIcon,
-  CompassIcon,
   FocusIcon,
   InboxIcon,
   MoreIcon,
@@ -61,7 +61,7 @@ export function Sidebar() {
       <aside className="sidebar">
         <Link to="/" className="brand" aria-label="ATLAS home" title="ATLAS">
           <span className="brand__mark">
-            <CompassIcon size={22} />
+            <AtlasMarkIcon size={22} />
           </span>
           <span className="brand__word">ATLAS</span>
         </Link>
