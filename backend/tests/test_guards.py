@@ -7,7 +7,7 @@ pytestmark = pytest.mark.anyio
 
 
 async def test_settings_defaults_and_update(user_client: AsyncClient) -> None:
-    defaults = await user_client.get("/settings/commitment")
+    defaults = await user_client.get("/api/settings/commitment")
     assert defaults.status_code == 200
     assert defaults.json() == {
         "active_project_limit": 3,
@@ -16,7 +16,7 @@ async def test_settings_defaults_and_update(user_client: AsyncClient) -> None:
     }
 
     updated = await user_client.patch(
-        "/settings/commitment",
+        "/api/settings/commitment",
         json={
             "active_project_limit": 5,
             "daily_capacity_minutes": 240,
@@ -41,7 +41,7 @@ async def test_invalid_settings_are_rejected(
     user_client: AsyncClient, payload: dict[str, object]
 ) -> None:
     response = await user_client.patch(
-        "/settings/commitment", json=payload
+        "/api/settings/commitment", json=payload
     )
     assert response.status_code == 422
 
@@ -51,22 +51,22 @@ async def test_active_project_limit_blocks_new_active_projects(
 ) -> None:
     for index in range(3):
         response = await user_client.post(
-            "/projects", json={"title": f"Active {index}", "status": "Active"}
+            "/api/projects", json={"title": f"Active {index}", "status": "Active"}
         )
         assert response.status_code == 201
 
     blocked = await user_client.post(
-        "/projects", json={"title": "One too many", "status": "Active"}
+        "/api/projects", json={"title": "One too many", "status": "Active"}
     )
     assert blocked.status_code == 409
     assert "your limit" in blocked.json()["detail"]
 
     planned = await user_client.post(
-        "/projects", json={"title": "Planned is allowed", "status": "Planned"}
+        "/api/projects", json={"title": "Planned is allowed", "status": "Planned"}
     )
     assert planned.status_code == 201
 
-    guard = await user_client.get("/projects/guard")
+    guard = await user_client.get("/api/projects/guard")
     assert guard.status_code == 200
     body = guard.json()
     assert body["active_count"] == 3
@@ -83,22 +83,22 @@ async def test_pausing_one_project_allows_another(
     user_client: AsyncClient,
 ) -> None:
     first = await user_client.post(
-        "/projects", json={"title": "First", "status": "Active"}
+        "/api/projects", json={"title": "First", "status": "Active"}
     )
     await user_client.post(
-        "/projects", json={"title": "Second", "status": "Active"}
+        "/api/projects", json={"title": "Second", "status": "Active"}
     )
     third = await user_client.post(
-        "/projects", json={"title": "Third", "status": "Active"}
+        "/api/projects", json={"title": "Third", "status": "Active"}
     )
 
     paused = await user_client.patch(
-        f"/projects/{first.json()['id']}", json={"status": "On Hold"}
+        f"/api/projects/{first.json()['id']}", json={"status": "On Hold"}
     )
     assert paused.status_code == 200
 
     started = await user_client.post(
-        "/projects", json={"title": "Fourth", "status": "Active"}
+        "/api/projects", json={"title": "Fourth", "status": "Active"}
     )
     assert started.status_code == 201
     assert third.status_code == 201
@@ -109,14 +109,14 @@ async def test_moving_a_planned_project_to_active_is_guarded(
 ) -> None:
     for index in range(3):
         await user_client.post(
-            "/projects", json={"title": f"Active {index}", "status": "Active"}
+            "/api/projects", json={"title": f"Active {index}", "status": "Active"}
         )
     planned = await user_client.post(
-        "/projects", json={"title": "Later", "status": "Planned"}
+        "/api/projects", json={"title": "Later", "status": "Planned"}
     )
 
     response = await user_client.patch(
-        f"/projects/{planned.json()['id']}", json={"status": "Active"}
+        f"/api/projects/{planned.json()['id']}", json={"status": "Active"}
     )
 
     assert response.status_code == 409
@@ -127,11 +127,11 @@ async def test_editing_an_active_project_is_never_blocked(
 ) -> None:
     for index in range(3):
         await user_client.post(
-            "/projects", json={"title": f"Active {index}", "status": "Active"}
+            "/api/projects", json={"title": f"Active {index}", "status": "Active"}
         )
 
     response = await user_client.patch(
-        "/projects/1", json={"title": "Renamed while active"}
+        "/api/projects/1", json={"title": "Renamed while active"}
     )
 
     assert response.status_code == 200

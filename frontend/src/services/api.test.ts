@@ -31,9 +31,7 @@ describe('api client', () => {
 
     expect(fetchMock).toHaveBeenCalledOnce()
     const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe(
-      'http://localhost:8000/projects?status=Active&sort=target_date',
-    )
+    expect(url).toBe('/api/projects?status=Active&sort=target_date')
     expect(init?.credentials).toBe('include')
   })
 
@@ -49,7 +47,7 @@ describe('api client', () => {
     await api.updateTask(1, { status: 'Completed' })
 
     const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe('http://localhost:8000/tasks/1')
+    expect(url).toBe('/api/tasks/1')
     expect(init?.method).toBe('PATCH')
     expect(new Headers(init?.headers).get('Content-Type')).toBe(
       'application/json',

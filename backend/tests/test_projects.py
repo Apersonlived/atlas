@@ -10,7 +10,7 @@ async def test_create_project_uses_srs_defaults(
     user_client: AsyncClient,
 ) -> None:
     response = await user_client.post(
-        "/projects", json={"title": "  Website refresh  "}
+        "/api/projects", json={"title": "  Website refresh  "}
     )
 
     assert response.status_code == 201
@@ -37,7 +37,7 @@ async def test_create_project_uses_srs_defaults(
 async def test_create_project_rejects_invalid_input(
     user_client: AsyncClient, payload: dict[str, str]
 ) -> None:
-    response = await user_client.post("/projects", json=payload)
+    response = await user_client.post("/api/projects", json=payload)
 
     assert response.status_code == 422
 
@@ -45,7 +45,7 @@ async def test_create_project_rejects_invalid_input(
 async def test_get_project_returns_404_when_missing(
     user_client: AsyncClient,
 ) -> None:
-    response = await user_client.get("/projects/999")
+    response = await user_client.get("/api/projects/999")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Project not found."
@@ -55,7 +55,7 @@ async def test_update_project_changes_only_supplied_fields(
     user_client: AsyncClient,
 ) -> None:
     created = await user_client.post(
-        "/projects",
+        "/api/projects",
         json={
             "title": "Website refresh",
             "description": "Refresh the marketing site.",
@@ -65,7 +65,7 @@ async def test_update_project_changes_only_supplied_fields(
     project_id = created.json()["id"]
 
     response = await user_client.patch(
-        f"/projects/{project_id}",
+        f"/api/projects/{project_id}",
         json={"status": "Active", "priority": "High"},
     )
 
@@ -81,13 +81,13 @@ async def test_update_project_can_clear_nullable_fields(
     user_client: AsyncClient,
 ) -> None:
     created = await user_client.post(
-        "/projects",
+        "/api/projects",
         json={"title": "Website refresh", "target_date": "2027-01-20"},
     )
     project_id = created.json()["id"]
 
     response = await user_client.patch(
-        f"/projects/{project_id}",
+        f"/api/projects/{project_id}",
         json={"description": None, "target_date": None},
     )
 
@@ -109,12 +109,12 @@ async def test_update_project_rejects_invalid_input(
     user_client: AsyncClient, payload: dict[str, object]
 ) -> None:
     created = await user_client.post(
-        "/projects", json={"title": "Website refresh"}
+        "/api/projects", json={"title": "Website refresh"}
     )
     project_id = created.json()["id"]
 
     response = await user_client.patch(
-        f"/projects/{project_id}", json=payload
+        f"/api/projects/{project_id}", json=payload
     )
 
     assert response.status_code == 422
@@ -124,25 +124,25 @@ async def test_list_projects_filters_and_sorts(
     user_client: AsyncClient,
 ) -> None:
     await user_client.post(
-        "/projects",
+        "/api/projects",
         json={"title": "Low priority", "priority": "Low"},
     )
     await user_client.post(
-        "/projects",
+        "/api/projects",
         json={"title": "Active high", "status": "Active", "priority": "High"},
     )
     await user_client.post(
-        "/projects",
+        "/api/projects",
         json={"title": "Planned medium", "priority": "Medium"},
     )
 
-    active = await user_client.get("/projects", params={"status": "Active"})
+    active = await user_client.get("/api/projects", params={"status": "Active"})
     assert [item["title"] for item in active.json()] == ["Active high"]
 
-    high = await user_client.get("/projects", params={"priority": "High"})
+    high = await user_client.get("/api/projects", params={"priority": "High"})
     assert [item["title"] for item in high.json()] == ["Active high"]
 
-    ordered = await user_client.get("/projects", params={"sort": "priority"})
+    ordered = await user_client.get("/api/projects", params={"sort": "priority"})
     assert [item["priority"] for item in ordered.json()] == [
         "High",
         "Medium",
@@ -154,21 +154,21 @@ async def test_project_task_counts_include_completed(
     user_client: AsyncClient,
 ) -> None:
     created = await user_client.post(
-        "/projects", json={"title": "Website refresh"}
+        "/api/projects", json={"title": "Website refresh"}
     )
     project_id = created.json()["id"]
 
     first = await user_client.post(
-        "/tasks", json={"title": "Fix hero", "project_id": project_id}
+        "/api/tasks", json={"title": "Fix hero", "project_id": project_id}
     )
     await user_client.post(
-        "/tasks", json={"title": "Rewrite copy", "project_id": project_id}
+        "/api/tasks", json={"title": "Rewrite copy", "project_id": project_id}
     )
     await user_client.patch(
-        f"/tasks/{first.json()['id']}", json={"status": "Completed"}
+        f"/api/tasks/{first.json()['id']}", json={"status": "Completed"}
     )
 
-    response = await user_client.get(f"/projects/{project_id}")
+    response = await user_client.get(f"/api/projects/{project_id}")
 
     assert response.status_code == 200
     assert response.json()["task_count"] == 2
@@ -179,20 +179,20 @@ async def test_delete_project_keeps_tasks_as_standalone(
     user_client: AsyncClient,
 ) -> None:
     project = await user_client.post(
-        "/projects", json={"title": "Website refresh"}
+        "/api/projects", json={"title": "Website refresh"}
     )
     project_id = project.json()["id"]
     task = await user_client.post(
-        "/tasks", json={"title": "Fix hero", "project_id": project_id}
+        "/api/tasks", json={"title": "Fix hero", "project_id": project_id}
     )
     task_id = task.json()["id"]
 
-    response = await user_client.delete(f"/projects/{project_id}")
+    response = await user_client.delete(f"/api/projects/{project_id}")
 
     assert response.status_code == 204
-    assert (await user_client.get(f"/projects/{project_id}")).status_code == 404
+    assert (await user_client.get(f"/api/projects/{project_id}")).status_code == 404
 
-    remaining = await user_client.get(f"/tasks/{task_id}")
+    remaining = await user_client.get(f"/api/tasks/{task_id}")
     assert remaining.status_code == 200
     assert remaining.json()["project_id"] is None
 
@@ -201,15 +201,15 @@ async def test_project_tasks_route_returns_project_tasks(
     user_client: AsyncClient,
 ) -> None:
     project = await user_client.post(
-        "/projects", json={"title": "Website refresh"}
+        "/api/projects", json={"title": "Website refresh"}
     )
     project_id = project.json()["id"]
     await user_client.post(
-        "/tasks", json={"title": "Inside", "project_id": project_id}
+        "/api/tasks", json={"title": "Inside", "project_id": project_id}
     )
-    await user_client.post("/tasks", json={"title": "Standalone"})
+    await user_client.post("/api/tasks", json={"title": "Standalone"})
 
-    response = await user_client.get(f"/projects/{project_id}/tasks")
+    response = await user_client.get(f"/api/projects/{project_id}/tasks")
 
     assert response.status_code == 200
     assert [task["title"] for task in response.json()] == ["Inside"]

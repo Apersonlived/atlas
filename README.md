@@ -129,8 +129,10 @@ pnpm dev
 ```
 
 Vite reads `VITE_API_URL` from the repository `.env` (configured through
-`envDir`). If it is unset, the client falls back to `http://localhost:8000`.
-Start the backend first so the Today, Projects, and Tasks views can load data.
+`envDir`). It is set to `/api`, and the dev server proxies `/api` to the
+backend on port 8000, so the browser sees a single origin just like production.
+If it is unset, the client also falls back to `/api`. Start the backend first so
+the Today, Projects, and Tasks views can load data.
 
 ## Commands
 

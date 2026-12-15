@@ -133,7 +133,7 @@ describe('TasksPage', () => {
       )
       expect(patchCall).toBeDefined()
       expect(String(patchCall?.[0])).toBe(
-        'http://localhost:8000/tasks/7',
+        '/api/tasks/7',
       )
       expect(patchCall?.[1]?.body).toBe(
         JSON.stringify({ status: 'Completed' }),

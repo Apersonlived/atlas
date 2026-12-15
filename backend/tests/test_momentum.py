@@ -255,10 +255,10 @@ async def test_overview_reports_plain_stats(
     user_client: AsyncClient,
 ) -> None:
     await user_client.patch(
-        "/settings/commitment", json={"momentum_enabled": True}
+        "/api/settings/commitment", json={"momentum_enabled": True}
     )
     mit = await user_client.post(
-        "/tasks",
+        "/api/tasks",
         json={
             "title": "MIT",
             "status": "Completed",
@@ -266,10 +266,10 @@ async def test_overview_reports_plain_stats(
         },
     )
     other = await user_client.post(
-        "/tasks", json={"title": "Other", "estimated_minutes": 45}
+        "/api/tasks", json={"title": "Other", "estimated_minutes": 45}
     )
     await user_client.put(
-        f"/plans/{date.today().isoformat()}",
+        f"/api/plans/{date.today().isoformat()}",
         json={
             "items": [
                 {
@@ -282,7 +282,7 @@ async def test_overview_reports_plain_stats(
         },
     )
 
-    response = await user_client.get("/overview", params={"period_days": 7})
+    response = await user_client.get("/api/overview", params={"period_days": 7})
 
     assert response.status_code == 200
     body = response.json()

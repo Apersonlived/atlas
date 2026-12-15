@@ -37,7 +37,7 @@ def test_cors_preflight_allows_plan_updates(client: TestClient) -> None:
     """Saving a plan uses PUT, so the preflight must allow it."""
 
     response = client.options(
-        "/plans/2026-12-15",
+        "/api/plans/2026-12-15",
         headers={
             "Origin": "http://localhost:5173",
             "Access-Control-Request-Method": "PUT",

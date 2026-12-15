@@ -19,7 +19,7 @@ def _day(offset: int = 0) -> str:
 async def _create_task(
     client: AsyncClient, title: str, **fields: object
 ) -> dict[str, object]:
-    response = await client.post("/tasks", json={"title": title, **fields})
+    response = await client.post("/api/tasks", json={"title": title, **fields})
     assert response.status_code == 201
     return response.json()
 
@@ -29,7 +29,7 @@ async def test_create_plan_for_today(user_client: AsyncClient) -> None:
     second = await _create_task(user_client, "Write states", estimated_minutes=45)
 
     response = await user_client.put(
-        f"/plans/{_day()}",
+        f"/api/plans/{_day()}",
         json={
             "items": [
                 {"task_id": first["id"], "planned_minutes": 25, "is_mit": True},
@@ -48,7 +48,7 @@ async def test_create_plan_for_today(user_client: AsyncClient) -> None:
     assert body["read_only"] is False
     assert body["mit_item_id"] == body["items"][0]["id"]
 
-    fetched = await user_client.get(f"/plans/{_day()}")
+    fetched = await user_client.get(f"/api/plans/{_day()}")
     assert fetched.status_code == 200
     assert fetched.json()["task_count"] == 2
 
@@ -67,7 +67,7 @@ async def test_plan_defaults_minutes_to_effective_estimate(
     )
 
     response = await user_client.put(
-        f"/plans/{_day()}",
+        f"/api/plans/{_day()}",
         json={"items": [{"task_id": parent["id"]}]},
     )
 
@@ -82,11 +82,11 @@ async def test_second_save_replaces_the_plan(
     second = await _create_task(user_client, "Second")
 
     await user_client.put(
-        f"/plans/{_day()}",
+        f"/api/plans/{_day()}",
         json={"items": [{"task_id": first["id"], "is_mit": True}]},
     )
     response = await user_client.put(
-        f"/plans/{_day()}",
+        f"/api/plans/{_day()}",
         json={"items": [{"task_id": second["id"], "is_mit": True}]},
     )
 
@@ -102,18 +102,18 @@ async def test_snapshot_survives_rename_and_delete(
 ) -> None:
     task = await _create_task(user_client, "Original title")
     await user_client.put(
-        f"/plans/{_day()}",
+        f"/api/plans/{_day()}",
         json={"items": [{"task_id": task["id"], "is_mit": True}]},
     )
 
     await user_client.patch(
-        f"/tasks/{task['id']}", json={"title": "Renamed later"}
+        f"/api/tasks/{task['id']}", json={"title": "Renamed later"}
     )
-    after_rename = await user_client.get(f"/plans/{_day()}")
+    after_rename = await user_client.get(f"/api/plans/{_day()}")
     assert after_rename.json()["items"][0]["task_title"] == "Original title"
 
-    await user_client.delete(f"/tasks/{task['id']}")
-    after_delete = await user_client.get(f"/plans/{_day()}")
+    await user_client.delete(f"/api/tasks/{task['id']}")
+    after_delete = await user_client.get(f"/api/plans/{_day()}")
     item = after_delete.json()["items"][0]
     assert item["task_title"] == "Original title"
     assert item["task_id"] is None
@@ -134,12 +134,12 @@ async def test_past_plan_is_read_only(
         today=yesterday,
     )
 
-    fetched = await user_client.get(f"/plans/{yesterday.isoformat()}")
+    fetched = await user_client.get(f"/api/plans/{yesterday.isoformat()}")
     assert fetched.status_code == 200
     assert fetched.json()["read_only"] is True
 
     response = await user_client.put(
-        f"/plans/{yesterday.isoformat()}",
+        f"/api/plans/{yesterday.isoformat()}",
         json={"items": []},
     )
     assert response.status_code == 409
@@ -154,7 +154,7 @@ async def test_plan_rejects_duplicate_tasks_and_multiple_mits(
     task = await _create_task(user_client, "Only task")
 
     duplicate = await user_client.put(
-        f"/plans/{_day()}",
+        f"/api/plans/{_day()}",
         json={
             "items": [
                 {"task_id": task["id"]},
@@ -165,7 +165,7 @@ async def test_plan_rejects_duplicate_tasks_and_multiple_mits(
     assert duplicate.status_code == 422
 
     two_mits = await user_client.put(
-        f"/plans/{_day()}",
+        f"/api/plans/{_day()}",
         json={
             "items": [
                 {"task_id": task["id"], "is_mit": True},
@@ -182,7 +182,7 @@ async def test_rest_day_cannot_contain_items(
     task = await _create_task(user_client, "Task")
 
     response = await user_client.put(
-        f"/plans/{_day()}",
+        f"/api/plans/{_day()}",
         json={"is_rest_day": True, "items": [{"task_id": task["id"]}]},
     )
 
@@ -193,7 +193,7 @@ async def test_plan_rejects_unknown_task(
     user_client: AsyncClient,
 ) -> None:
     response = await user_client.put(
-        f"/plans/{_day()}",
+        f"/api/plans/{_day()}",
         json={"items": [{"task_id": 999}]},
     )
 
@@ -205,12 +205,12 @@ async def test_over_capacity_is_soft_and_visible(
     user_client: AsyncClient,
 ) -> None:
     await user_client.patch(
-        "/settings/commitment", json={"daily_capacity_minutes": 30}
+        "/api/settings/commitment", json={"daily_capacity_minutes": 30}
     )
     task = await _create_task(user_client, "Long task", estimated_minutes=45)
 
     response = await user_client.put(
-        f"/plans/{_day()}",
+        f"/api/plans/{_day()}",
         json={"items": [{"task_id": task["id"], "planned_minutes": 45}]},
     )
 
@@ -241,11 +241,11 @@ async def test_carry_forward_copies_only_unfinished_items(
         today=yesterday,
     )
     await user_client.patch(
-        f"/tasks/{finished['id']}", json={"status": "Completed"}
+        f"/api/tasks/{finished['id']}", json={"status": "Completed"}
     )
 
     candidates = await user_client.get(
-        f"/plans/{_day()}/carry-forward"
+        f"/api/plans/{_day()}/carry-forward"
     )
     assert candidates.status_code == 200
     body = candidates.json()
@@ -253,15 +253,15 @@ async def test_carry_forward_copies_only_unfinished_items(
     assert body[0]["task_id"] == unfinished["id"]
     assert body[0]["source_date"] == yesterday.isoformat()
 
-    carried = await user_client.post(f"/plans/{_day()}/carry-forward")
+    carried = await user_client.post(f"/api/plans/{_day()}/carry-forward")
     assert carried.status_code == 200
     assert carried.json()["task_count"] == 1
     assert carried.json()["items"][0]["task_title"] == "Unfinished"
 
-    again = await user_client.post(f"/plans/{_day()}/carry-forward")
+    again = await user_client.post(f"/api/plans/{_day()}/carry-forward")
     assert again.status_code == 404
 
-    history = await user_client.get(f"/plans/{yesterday.isoformat()}")
+    history = await user_client.get(f"/api/plans/{yesterday.isoformat()}")
     assert history.status_code == 200
     assert history.json()["task_count"] == 2
     assert history.json()["read_only"] is True
@@ -283,10 +283,10 @@ async def test_carry_forward_skips_tasks_already_planned(
     )
 
     await user_client.put(
-        f"/plans/{_day()}",
+        f"/api/plans/{_day()}",
         json={"items": [{"task_id": task["id"], "is_mit": True}]},
     )
-    candidates = await user_client.get(f"/plans/{_day()}/carry-forward")
+    candidates = await user_client.get(f"/api/plans/{_day()}/carry-forward")
     assert candidates.json() == []
 
 
@@ -294,12 +294,12 @@ async def test_plan_requires_owned_task(
     user_client: AsyncClient, user, set_user, other_user
 ) -> None:
     set_user(other_user)
-    other_task = await user_client.post("/tasks", json={"title": "Theirs"})
+    other_task = await user_client.post("/api/tasks", json={"title": "Theirs"})
     other_task_id = other_task.json()["id"]
     set_user(user)
 
     response = await user_client.put(
-        f"/plans/{_day()}",
+        f"/api/plans/{_day()}",
         json={"items": [{"task_id": other_task_id}]},
     )
 
@@ -310,11 +310,11 @@ async def test_other_accounts_plan_is_not_visible(
     user_client: AsyncClient, user, set_user, other_user
 ) -> None:
     set_user(other_user)
-    task = await user_client.post("/tasks", json={"title": "Theirs"})
+    task = await user_client.post("/api/tasks", json={"title": "Theirs"})
     await user_client.put(
-        f"/plans/{_day()}",
+        f"/api/plans/{_day()}",
         json={"items": [{"task_id": task.json()["id"], "is_mit": True}]},
     )
     set_user(user)
 
-    assert (await user_client.get(f"/plans/{_day()}")).status_code == 404
+    assert (await user_client.get(f"/api/plans/{_day()}")).status_code == 404

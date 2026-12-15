@@ -1,11 +1,15 @@
-"""Top-level API router."""
+"""Top-level API router.
+
+Business routes are mounted under `/api` so the production build can serve the
+React application from the same origin. `/health` stays at the root because
+hosting platforms probe it directly.
+"""
 
 from fastapi import APIRouter
 
-from app.api.routes import health, overview, plans, projects, settings, tasks
+from app.api.routes import overview, plans, projects, settings, tasks
 
 api_router = APIRouter()
-api_router.include_router(health.router)
 api_router.include_router(projects.router)
 api_router.include_router(tasks.router)
 api_router.include_router(plans.router)
