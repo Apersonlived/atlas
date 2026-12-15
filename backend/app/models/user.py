@@ -9,6 +9,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.commitment import CommitmentSettings
+    from app.models.daily_outcome import DailyOutcome
+    from app.models.daily_plan import DailyPlan
     from app.models.project import Project
     from app.models.session import Session
     from app.models.task import Task
@@ -39,5 +42,14 @@ class User(Base):
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )
     sessions: Mapped[list["Session"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    daily_plans: Mapped[list["DailyPlan"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    daily_outcomes: Mapped[list["DailyOutcome"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    commitment_settings: Mapped["CommitmentSettings | None"] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )

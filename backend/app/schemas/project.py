@@ -69,3 +69,21 @@ class ProjectRead(ProjectBase):
     completed_task_count: int = 0
     created_at: datetime
     updated_at: datetime
+
+
+class GuardProject(BaseModel):
+    """Minimal active-project row shown by the portfolio guard."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+
+
+class ProjectGuardRead(BaseModel):
+    """Whether the account can start another Active project."""
+
+    active_count: int
+    limit: int
+    at_limit: bool
+    active_projects: list[GuardProject]

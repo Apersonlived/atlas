@@ -21,6 +21,7 @@ from app.db.base import Base
 from app.models.enums import Priority, TaskStatus, enum_values
 
 if TYPE_CHECKING:
+    from app.models.daily_plan import DailyPlanItem
     from app.models.project import Project
     from app.models.user import User
 
@@ -38,6 +39,7 @@ class Task(Base):
         Index("ix_tasks_user_id_status", "user_id", "status"),
         Index("ix_tasks_user_id_due_date", "user_id", "due_date"),
         Index("ix_tasks_user_id_project_id", "user_id", "project_id"),
+        Index("ix_tasks_user_id_parent_task_id", "user_id", "parent_task_id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -98,4 +100,7 @@ class Task(Base):
         back_populates="parent_task",
         cascade="all, delete-orphan",
         passive_deletes=True,
+    )
+    plan_items: Mapped[list["DailyPlanItem"]] = relationship(
+        back_populates="task", passive_deletes=True
     )

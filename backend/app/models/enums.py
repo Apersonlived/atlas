@@ -23,6 +23,16 @@ class Priority(str, Enum):
     HIGH = "High"
 
 
+class DailyOutcomeState(str, Enum):
+    """Derived momentum state for a single date."""
+
+    KEPT = "kept"
+    REST = "rest"
+    FREEZE = "freeze"
+    MISSED = "missed"
+    NEUTRAL = "neutral"
+
+
 def enum_values(enum_class: type[Enum]) -> list[str]:
     """Return member values so the database stores the SRS labels."""
 

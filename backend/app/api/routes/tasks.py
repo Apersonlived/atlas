@@ -3,11 +3,16 @@
 from fastapi import APIRouter, HTTPException, Response
 
 from app.api.deps import CurrentSession, CurrentUser
+from app.api.serializers import task_read
 from app.models import Task
 from app.models.enums import Priority, TaskStatus
 from app.schemas.task import TaskCreate, TaskRead, TaskSort, TaskUpdate
 from app.services import tasks as task_service
-from app.services.tasks import UnknownProjectError
+from app.services.tasks import (
+    InvalidSubtaskError,
+    UnknownParentTaskError,
+    UnknownProjectError,
+)
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
@@ -25,6 +30,13 @@ def _unknown_project() -> HTTPException:
     return HTTPException(
         status_code=422,
         detail="Project not found for this account.",
+    )
+
+
+def _unknown_parent() -> HTTPException:
+    return HTTPException(
+        status_code=422,
+        detail="Parent task not found for this account.",
     )
 
 
@@ -46,18 +58,19 @@ async def list_tasks(
             detail="Use either project_id or standalone, not both.",
         )
 
-    return [
-        TaskRead.model_validate(task)
-        for task in await task_service.list_tasks(
-            session,
-            current_user.id,
-            status=status,
-            priority=priority,
-            project_id=project_id,
-            standalone=standalone,
-            sort=sort,
-        )
-    ]
+    tasks = await task_service.list_tasks(
+        session,
+        current_user.id,
+        status=status,
+        priority=priority,
+        project_id=project_id,
+        standalone=standalone,
+        sort=sort,
+    )
+    stats = await task_service.subtask_stats(
+        session, current_user.id, [task.id for task in tasks]
+    )
+    return [task_read(task, stats) for task in tasks]
 
 
 @router.post("", response_model=TaskRead, status_code=201)
@@ -66,13 +79,21 @@ async def create_task(
     session: CurrentSession,
     current_user: CurrentUser,
 ) -> TaskRead:
-    """Create a task, optionally inside an owned project."""
+    """Create a task, optionally inside an owned project or under a parent."""
 
     try:
         task = await task_service.create_task(session, current_user.id, payload)
     except UnknownProjectError as exc:
         raise _unknown_project() from exc
-    return TaskRead.model_validate(task)
+    except UnknownParentTaskError as exc:
+        raise _unknown_parent() from exc
+    except InvalidSubtaskError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    stats = await task_service.subtask_stats(
+        session, current_user.id, [task.id]
+    )
+    return task_read(task, stats)
 
 
 @router.get("/{task_id}", response_model=TaskRead)
@@ -84,7 +105,10 @@ async def get_task(
     """Return one task owned by the current account."""
 
     task = await _owned_task_or_404(session, current_user.id, task_id)
-    return TaskRead.model_validate(task)
+    stats = await task_service.subtask_stats(
+        session, current_user.id, [task.id]
+    )
+    return task_read(task, stats)
 
 
 @router.patch("/{task_id}", response_model=TaskRead)
@@ -103,7 +127,15 @@ async def update_task(
         )
     except UnknownProjectError as exc:
         raise _unknown_project() from exc
-    return TaskRead.model_validate(task)
+    except UnknownParentTaskError as exc:
+        raise _unknown_parent() from exc
+    except InvalidSubtaskError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    stats = await task_service.subtask_stats(
+        session, current_user.id, [task.id]
+    )
+    return task_read(task, stats)
 
 
 @router.delete("/{task_id}", status_code=204)

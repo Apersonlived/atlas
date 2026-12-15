@@ -1,4 +1,4 @@
-"""Project business logic."""
+"""Project business logic, including the portfolio guard."""
 
 from collections.abc import Iterable
 
@@ -8,6 +8,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Project, Task
 from app.models.enums import Priority, ProjectStatus, TaskStatus
 from app.schemas.project import ProjectCreate, ProjectSort, ProjectUpdate
+from app.services import settings as settings_service
+
+
+class ActiveProjectLimitError(Exception):
+    """Raised when a new Active project would exceed the account's limit."""
+
+    def __init__(self, active_count: int, limit: int) -> None:
+        super().__init__(
+            f"You already have {active_count} active projects, the limit of {limit}."
+        )
+        self.active_count = active_count
+        self.limit = limit
 
 
 async def list_projects(
@@ -54,12 +66,63 @@ async def get_project(
     )
 
 
+async def active_projects(
+    session: AsyncSession, user_id: int
+) -> list[Project]:
+    """Return the account's Active projects, most recently updated first."""
+
+    statement = (
+        select(Project)
+        .where(
+            Project.user_id == user_id,
+            Project.status == ProjectStatus.ACTIVE,
+        )
+        .order_by(Project.updated_at.desc())
+    )
+    return list((await session.scalars(statement)).all())
+
+
+async def _active_project_count(session: AsyncSession, user_id: int) -> int:
+    count = await session.scalar(
+        select(func.count(Project.id)).where(
+            Project.user_id == user_id,
+            Project.status == ProjectStatus.ACTIVE,
+        )
+    )
+    return int(count or 0)
+
+
+async def _require_active_capacity(
+    session: AsyncSession, user_id: int
+) -> None:
+    settings = await settings_service.get_commitment_settings(session, user_id)
+    active_count = await _active_project_count(session, user_id)
+    if active_count >= settings.active_project_limit:
+        raise ActiveProjectLimitError(
+            active_count, settings.active_project_limit
+        )
+
+
+async def guard_status(
+    session: AsyncSession, user_id: int
+) -> tuple[int, int, list[Project]]:
+    """Return `(active_count, limit, active_projects)` for the guard."""
+
+    settings = await settings_service.get_commitment_settings(session, user_id)
+    active = await active_projects(session, user_id)
+    return len(active), settings.active_project_limit, active
+
+
 async def create_project(
     session: AsyncSession, user_id: int, payload: ProjectCreate
 ) -> Project:
-    """Create a project for the account."""
+    """Create a project for the account, guarding the Active limit."""
 
-    project = Project(user_id=user_id, **payload.model_dump())
+    data = payload.model_dump()
+    if data["status"] == ProjectStatus.ACTIVE:
+        await _require_active_capacity(session, user_id)
+
+    project = Project(user_id=user_id, **data)
     session.add(project)
     await session.commit()
     await session.refresh(project)
@@ -69,9 +132,20 @@ async def create_project(
 async def update_project(
     session: AsyncSession, project: Project, payload: ProjectUpdate
 ) -> Project:
-    """Apply the supplied fields to a project."""
+    """Apply the supplied fields to a project.
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    Ordinary edits are never blocked. Moving a non-Active project into Active
+    is guarded like starting a new Active commitment.
+    """
+
+    data = payload.model_dump(exclude_unset=True)
+    if (
+        data.get("status") == ProjectStatus.ACTIVE
+        and project.status != ProjectStatus.ACTIVE
+    ):
+        await _require_active_capacity(session, project.user_id)
+
+    for field, value in data.items():
         setattr(project, field, value)
 
     await session.commit()

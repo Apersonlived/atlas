@@ -21,6 +21,7 @@ class TaskCreate(BaseModel):
     due_date: date | None = None
     estimated_minutes: int | None = Field(default=None, gt=0)
     project_id: int | None = None
+    parent_task_id: int | None = None
 
     @field_validator("title")
     @classmethod
@@ -41,6 +42,7 @@ class TaskUpdate(BaseModel):
     due_date: date | None = None
     estimated_minutes: int | None = Field(default=None, gt=0)
     project_id: int | None = None
+    parent_task_id: int | None = None
 
     @field_validator("title")
     @classmethod
@@ -68,8 +70,13 @@ class TaskRead(BaseModel):
     status: TaskStatus
     priority: Priority
     project_id: int | None
+    parent_task_id: int | None
     due_date: date | None
     estimated_minutes: int | None
+    # When a task has subtasks, its planning estimate is the sum of theirs.
+    effective_estimated_minutes: int | None = None
+    subtask_count: int = 0
+    completed_subtask_count: int = 0
     completed_at: datetime | None
     created_at: datetime
     updated_at: datetime
