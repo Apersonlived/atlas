@@ -71,14 +71,18 @@ export function TaskForm({
       : tasks.find((candidate) => candidate.id === Number(parentTaskId)) ?? null
 
   // Subtasks live one level deep and inherit their parent's project, so only
-  // top-level tasks can become a parent.
+  // top-level tasks can become a parent. Completed tasks are left out unless
+  // one is already selected, so an existing subtask keeps its parent.
   const parentCandidates = useMemo(
     () =>
       tasks.filter(
         (candidate) =>
-          candidate.parent_task_id === null && candidate.id !== task?.id,
+          candidate.parent_task_id === null &&
+          candidate.id !== task?.id &&
+          (candidate.status !== 'Completed' ||
+            String(candidate.id) === parentTaskId),
       ),
-    [tasks, task?.id],
+    [tasks, task?.id, parentTaskId],
   )
 
   function handleParentChange(value: string) {

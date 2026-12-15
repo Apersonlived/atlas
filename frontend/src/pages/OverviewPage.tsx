@@ -81,7 +81,7 @@ function LimitsForm({ settings, pending, onSave }: LimitsFormProps) {
             type="number"
             min={1}
             max={1440}
-            step={15}
+            step="any"
             value={capacity}
             onChange={(event) => setCapacity(event.target.value)}
           />

@@ -33,6 +33,22 @@ def test_cors_rejects_unknown_origin(client: TestClient) -> None:
     assert "access-control-allow-origin" not in response.headers
 
 
+def test_cors_preflight_allows_plan_updates(client: TestClient) -> None:
+    """Saving a plan uses PUT, so the preflight must allow it."""
+
+    response = client.options(
+        "/plans/2026-12-15",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert "PUT" in response.headers["access-control-allow-methods"]
+
+
 def test_unknown_route_returns_404(client: TestClient) -> None:
     response = client.get("/does-not-exist")
 
