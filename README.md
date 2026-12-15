@@ -7,17 +7,18 @@ your progress without punishment or unnecessary complexity.
 
 ## Project status
 
-Milestone 1 (Application Foundation) is in progress. The backend skeleton,
-user-scoped PostgreSQL schema, migrations, project/task CRUD APIs, and health
-endpoints are in place. The React application shell now provides the Today,
-Projects, and Tasks views against those APIs. Other navigation sections are
-visible but disabled until their milestones land.
+Milestone 1 (Application Foundation) and Milestone 2 (Planning, Subtasks,
+Commitment Guard) are implemented. The backend skeleton, user-scoped PostgreSQL
+schema, migrations, project/task CRUD, daily plans, momentum, and health endpoints
+are in place. The React application provides Today with a daily plan editor,
+Overview, plan history, Projects, and Tasks against those APIs. Other navigation
+sections are visible but disabled until their milestones land.
 
 The approved scope (v1.3) is a multi-account application with isolated personal
 workspaces, daily planning, optional one-level subtasks, focus sessions, data
 export, ICS calendar export, free mobile notifications, and inline AI
-assistance. Authentication is implemented in Milestone 3; Milestone 1 uses a
-bootstrap account. The deployment target is a free-tier public portfolio demo.
+assistance. Authentication is implemented in Milestone 3; the current build uses
+a bootstrap account. The deployment target is a free-tier public portfolio demo.
 
 The approved UX merges Dashboard and Daily Plan into a Today view with a
 separate Overview summary, keeps daily-plan history, and uses sage, apricot,
@@ -161,11 +162,33 @@ automatically.
 `GET /health` reports liveness. `GET /health/db` checks the database connection
 and returns `503` when it is unavailable.
 
+## Daily planning
+
+- Today holds the current plan: add tasks, set planned minutes, choose exactly
+  one most important task (MIT), and declare a rest day.
+- A task can appear only once per plan. Plan items snapshot the task title and
+  planned minutes, so history stays readable after a task is renamed or deleted.
+- Past and future dates are viewable at `/plan/:date`. Past plans are read-only.
+- Carry-forward copies unfinished items from the most recent earlier plan into
+  today. It never changes the earlier plan.
+- Workload is a soft warning. Planned minutes above the configured daily capacity
+  are highlighted but never blocked.
+- Commitments: new `Active` projects beyond the configured limit are blocked;
+  edits, completion, and deletion are always allowed. Defaults: 3 active
+  projects, 180 planned minutes per day. Both are adjustable in Overview.
+- Momentum is off by default. When enabled, a day counts when its MIT is done or
+  a rest day is declared; a banked freeze covers one missed planned day. Freezes
+  accrue one per five completed planned tasks, capped at three. The streak is
+  private and never shown publicly.
+- Subtasks are one level deep. They inherit their parent's project, their
+  estimate is ignored in planning while subtasks exist, and completing all
+  subtasks never completes the parent automatically.
+
 ## Not yet available
 
 - Login and registration (Milestone 3).
-- Daily planning, subtasks, focus sessions, reflections, momentum, export,
-  calendar, notifications, and AI assistance (later milestones).
+- Focus sessions, reflections, export, calendar, notifications, and AI
+  assistance (later milestones).
 - Focus, Reflect, Inbox, Calendar, and Settings screens. Their navigation items
   are disabled and marked "Coming in a later milestone".
 
