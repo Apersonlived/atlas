@@ -11,6 +11,7 @@ interface TaskRowProps {
   onToggle: (task: Task) => void
   onEdit?: (task: Task) => void
   onDelete?: (task: Task) => void
+  onAddSubtask?: (task: Task) => void
 }
 
 export function TaskRow({
@@ -19,14 +20,21 @@ export function TaskRow({
   onToggle,
   onEdit,
   onDelete,
+  onAddSubtask,
 }: TaskRowProps) {
   const completed = task.status === 'Completed'
   const overdue =
     !completed && task.due_date !== null && daysFromToday(task.due_date) < 0
   const due = formatDue(task.due_date)
-  const estimate = formatMinutes(task.estimated_minutes)
+  const estimate = formatMinutes(task.effective_estimated_minutes)
 
   const menuItems: MenuItem[] = []
+  if (onAddSubtask && task.parent_task_id === null) {
+    menuItems.push({
+      label: 'Add subtask',
+      onSelect: () => onAddSubtask(task),
+    })
+  }
   if (onEdit) {
     menuItems.push({ label: 'Edit task', onSelect: () => onEdit(task) })
   }
@@ -38,8 +46,16 @@ export function TaskRow({
     })
   }
 
+  const rowClass = [
+    'task-row',
+    completed ? 'task-row--done' : '',
+    task.parent_task_id !== null ? 'task-row--subtask' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
   return (
-    <div className={completed ? 'task-row task-row--done' : 'task-row'}>
+    <div className={rowClass}>
       <label className="check">
         <input
           type="checkbox"
@@ -72,6 +88,11 @@ export function TaskRow({
             </span>
           ) : null}
           {estimate ? <span>{estimate}</span> : null}
+          {task.subtask_count > 0 ? (
+            <span className="task-row__subtasks">
+              {task.completed_subtask_count}/{task.subtask_count} subtasks
+            </span>
+          ) : null}
         </span>
       </div>
 

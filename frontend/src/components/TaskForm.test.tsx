@@ -72,10 +72,45 @@ describe('TaskForm', () => {
       status: 'Todo',
       priority: 'High',
       project_id: 1,
+      parent_task_id: null,
       due_date: null,
       estimated_minutes: 45,
     })
     expect(onSaved).toHaveBeenCalledOnce()
+  })
+
+  it('inherits the project when a parent task is chosen', async () => {
+    const user = userEvent.setup()
+    const project = makeProject({ id: 3, title: 'Website refresh' })
+    const parent = makeTask({ id: 9, title: 'Rewrite the copy', project_id: 3 })
+    const createTask = vi
+      .spyOn(api, 'createTask')
+      .mockResolvedValue(makeTask({ title: 'Draft the hero', parent_task_id: 9 }))
+
+    render(
+      <TaskForm
+        projects={[project]}
+        tasks={[parent]}
+        onSaved={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    )
+
+    await user.type(screen.getByLabelText('Title'), 'Draft the hero')
+    await user.selectOptions(screen.getByLabelText('Parent task'), '9')
+    await user.click(screen.getByRole('button', { name: 'Create task' }))
+
+    expect(createTask).toHaveBeenCalledWith({
+      title: 'Draft the hero',
+      description: null,
+      status: 'Todo',
+      priority: 'Medium',
+      project_id: 3,
+      parent_task_id: 9,
+      due_date: null,
+      estimated_minutes: null,
+    })
+    expect(screen.getByLabelText('Project')).toBeDisabled()
   })
 
   it('keeps the form open and shows a server error', async () => {

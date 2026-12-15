@@ -33,11 +33,14 @@ export function ProjectsPage() {
   const [sort, setSort] = useState<ProjectSort>('recent')
 
   const load = useCallback(() => {
-    return api.listProjects({
-      status: statusFilter === 'All' ? undefined : statusFilter,
-      priority: priorityFilter === 'All' ? undefined : priorityFilter,
-      sort,
-    })
+    return Promise.all([
+      api.listProjects({
+        status: statusFilter === 'All' ? undefined : statusFilter,
+        priority: priorityFilter === 'All' ? undefined : priorityFilter,
+        sort,
+      }),
+      api.getProjectGuard().catch(() => null),
+    ]).then(([projects, guard]) => ({ projects, guard }))
   }, [statusFilter, priorityFilter, sort])
 
   const { data, loading, error, reload } = useApiData(load)
@@ -45,7 +48,8 @@ export function ProjectsPage() {
   const [editing, setEditing] = useState<Project | null>(null)
   const [deleting, setDeleting] = useState<Project | null>(null)
 
-  const projects = data ?? []
+  const projects = data?.projects ?? []
+  const guard = data?.guard ?? null
   const filtered = statusFilter !== 'All' || priorityFilter !== 'All'
 
   function openCreate() {
@@ -134,6 +138,19 @@ export function ProjectsPage() {
       </div>
 
       {error ? <ErrorBanner message={error} onRetry={reload} /> : null}
+
+      {guard?.at_limit ? (
+        <div className="guard-banner" role="status">
+          <p>
+            You have <strong>{guard.active_count}</strong> active projects —
+            your limit of <strong>{guard.limit}</strong>.
+          </p>
+          <p className="quiet">
+            Archive or pause one, or start this as Planned. Edits and
+            completion are never blocked.
+          </p>
+        </div>
+      ) : null}
 
       {loading && !data ? (
         <LoadingRows rows={4} />

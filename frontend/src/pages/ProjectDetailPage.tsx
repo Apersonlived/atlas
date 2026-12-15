@@ -27,6 +27,32 @@ interface ProjectDetailData {
   tasks: Task[]
 }
 
+// Keep a subtask directly under its parent when both are visible.
+function arrangeWithChildren(items: Task[]): Task[] {
+  const ids = new Set(items.map((task) => task.id))
+  const children = new Map<number, Task[]>()
+  const roots: Task[] = []
+
+  for (const item of items) {
+    if (item.parent_task_id !== null && ids.has(item.parent_task_id)) {
+      const siblings = children.get(item.parent_task_id) ?? []
+      siblings.push(item)
+      children.set(item.parent_task_id, siblings)
+    } else {
+      roots.push(item)
+    }
+  }
+
+  const ordered: Task[] = []
+  for (const root of roots) {
+    ordered.push(root)
+    for (const child of children.get(root.id) ?? []) {
+      ordered.push(child)
+    }
+  }
+  return ordered
+}
+
 export function ProjectDetailPage() {
   const { projectId } = useParams()
   const id = Number(projectId)
@@ -44,6 +70,7 @@ export function ProjectDetailPage() {
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [newTaskOpen, setNewTaskOpen] = useState(false)
+  const [newParent, setNewParent] = useState<Task | null>(null)
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [deletingTask, setDeletingTask] = useState<Task | null>(null)
   const [quickTitle, setQuickTitle] = useState('')
@@ -53,12 +80,19 @@ export function ProjectDetailPage() {
 
   const project = data?.project ?? null
   const tasks = data?.tasks ?? []
-  const openTasks = tasks.filter((task) => task.status !== 'Completed')
-  const completedTasks = tasks.filter((task) => task.status === 'Completed')
-  const plannedMinutes = openTasks.reduce(
-    (total, task) => total + (task.estimated_minutes ?? 0),
-    0,
+  const openTasks = arrangeWithChildren(
+    tasks.filter((task) => task.status !== 'Completed'),
   )
+  const completedTasks = arrangeWithChildren(
+    tasks.filter((task) => task.status === 'Completed'),
+  )
+  const plannedMinutes = tasks
+    .filter((task) => task.status !== 'Completed' && task.parent_task_id === null)
+    .reduce(
+      (total, task) =>
+        total + (task.effective_estimated_minutes ?? 0),
+      0,
+    )
 
   async function handleQuickAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -90,6 +124,11 @@ export function ProjectDetailPage() {
     } catch (cause) {
       setActionError(errorMessage(cause))
     }
+  }
+
+  function openNewTask(parent: Task | null = null) {
+    setNewParent(parent)
+    setNewTaskOpen(true)
   }
 
   async function handleDeleteProject() {
@@ -229,7 +268,7 @@ export function ProjectDetailPage() {
           <button
             type="button"
             className="btn btn--ghost btn--small"
-            onClick={() => setNewTaskOpen(true)}
+            onClick={() => openNewTask()}
           >
             <PlusIcon size={16} />
             Add task
@@ -264,7 +303,7 @@ export function ProjectDetailPage() {
               <button
                 type="button"
                 className="btn btn--primary"
-                onClick={() => setNewTaskOpen(true)}
+                onClick={() => openNewTask()}
               >
                 Add task
               </button>
@@ -280,6 +319,7 @@ export function ProjectDetailPage() {
                   onToggle={handleToggle}
                   onEdit={setEditingTask}
                   onDelete={setDeletingTask}
+                  onAddSubtask={openNewTask}
                 />
               ))}
             </div>
@@ -307,6 +347,7 @@ export function ProjectDetailPage() {
                         onToggle={handleToggle}
                         onEdit={setEditingTask}
                         onDelete={setDeletingTask}
+                        onAddSubtask={openNewTask}
                       />
                     ))}
                   </div>
@@ -334,18 +375,29 @@ export function ProjectDetailPage() {
 
       <Modal
         open={newTaskOpen}
-        title="New task"
-        onClose={() => setNewTaskOpen(false)}
+        title={newParent ? 'New subtask' : 'New task'}
+        onClose={() => {
+          setNewTaskOpen(false)
+          setNewParent(null)
+        }}
       >
-        <TaskForm
-          projects={[project]}
-          defaultProjectId={project.id}
-          onSaved={() => {
-            setNewTaskOpen(false)
-            reload()
-          }}
-          onCancel={() => setNewTaskOpen(false)}
-        />
+        {newTaskOpen ? (
+          <TaskForm
+            projects={[project]}
+            tasks={tasks}
+            defaultProjectId={project.id}
+            defaultParentTaskId={newParent?.id}
+            onSaved={() => {
+              setNewTaskOpen(false)
+              setNewParent(null)
+              reload()
+            }}
+            onCancel={() => {
+              setNewTaskOpen(false)
+              setNewParent(null)
+            }}
+          />
+        ) : null}
       </Modal>
 
       <Modal
@@ -357,6 +409,7 @@ export function ProjectDetailPage() {
           <TaskForm
             task={editingTask}
             projects={[project]}
+            tasks={tasks}
             onSaved={() => {
               setEditingTask(null)
               reload()

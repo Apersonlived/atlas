@@ -1,16 +1,24 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { EmptyState } from '../components/EmptyState'
 import { ErrorBanner } from '../components/ErrorBanner'
 import { LoadingRows } from '../components/LoadingRows'
+import { MomentumStrip } from '../components/MomentumStrip'
+import { PlanEditor } from '../components/PlanEditor'
 import { PlusIcon } from '../components/Icons'
-import { ProgressBar } from '../components/ProgressBar'
-import { StatusPill } from '../components/StatusPill'
-import { TaskRow } from '../components/TaskRow'
+import { ViewSwitch } from '../components/ViewSwitch'
 import { useApiData } from '../hooks/useApiData'
-import { api, errorMessage } from '../services/api'
-import type { Project, Task } from '../types/models'
+import { api, ApiError, errorMessage } from '../services/api'
+import type {
+  CarryForwardItem,
+  CommitmentSettings,
+  Momentum,
+  Plan,
+  PlanUpsertInput,
+  Project,
+  ProjectGuard,
+  Task,
+} from '../types/models'
 import {
   formatLongDate,
   greetingFor,
@@ -18,44 +26,60 @@ import {
 } from '../utils/format'
 
 interface TodayData {
-  projects: Project[]
+  plan: Plan | null
+  carry: CarryForwardItem[]
   tasks: Task[]
+  projects: Project[]
+  momentum: Momentum
+  guard: ProjectGuard
+  settings: CommitmentSettings
 }
 
 export function TodayPage() {
+  const today = localDateString()
+
   const load = useCallback(async (): Promise<TodayData> => {
-    const [projects, tasks] = await Promise.all([
-      api.listProjects(),
+    const [tasks, projects, momentum, guard, settings] = await Promise.all([
       api.listTasks({ sort: 'due_date' }),
+      api.listProjects(),
+      api.getMomentum(),
+      api.getProjectGuard(),
+      api.getCommitmentSettings(),
     ])
-    return { projects, tasks }
-  }, [])
+
+    let plan: Plan | null = null
+    try {
+      plan = await api.getPlan(today)
+    } catch (cause) {
+      if (!(cause instanceof ApiError) || cause.status !== 404) {
+        throw cause
+      }
+    }
+
+    const carry = await api
+      .getCarryForward(today)
+      .catch((): CarryForwardItem[] => [])
+
+    return { plan, carry, tasks, projects, momentum, guard, settings }
+  }, [today])
 
   const { data, loading, error, reload } = useApiData(load)
   const [title, setTitle] = useState('')
   const [pending, setPending] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
-  const projects = data?.projects ?? []
-  const tasks = data?.tasks ?? []
-  const today = localDateString()
-
-  const attention = tasks
-    .filter(
-      (task) =>
-        task.status !== 'Completed' &&
-        task.due_date !== null &&
-        task.due_date <= today,
-    )
-    .slice(0, 5)
-
-  const activeProjects = projects
-    .filter((project) => project.status === 'Active')
-    .slice(0, 3)
-
-  const projectNames = new Map(
-    projects.map((project) => [project.id, project.title]),
+  const projectNames = useMemo(
+    () =>
+      new Map(
+        (data?.projects ?? []).map((project) => [project.id, project.title]),
+      ),
+    [data],
   )
+
+  const planKey = data?.plan
+    ? `${data.plan.id}:${data.plan.updated_at}`
+    : 'new'
 
   async function handleQuickAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -66,6 +90,7 @@ export function TodayPage() {
 
     setPending(true)
     setActionError(null)
+    setNotice(null)
     try {
       await api.createTask({ title: trimmed, due_date: today })
       setTitle('')
@@ -77,140 +102,93 @@ export function TodayPage() {
     }
   }
 
-  async function handleToggle(task: Task) {
-    setActionError(null)
-    try {
-      await api.updateTask(task.id, {
-        status: task.status === 'Completed' ? 'Todo' : 'Completed',
-      })
-      reload()
-    } catch (cause) {
-      setActionError(errorMessage(cause))
-    }
+  async function handleSavePlan(payload: PlanUpsertInput) {
+    await api.savePlan(today, payload)
+    setNotice('Saved. This is the plan for today.')
+    reload()
+  }
+
+  async function handleToggleTask(taskId: number, completed: boolean) {
+    await api.updateTask(taskId, {
+      status: completed ? 'Completed' : 'Todo',
+    })
+    reload()
+  }
+
+  async function handleCarryForward() {
+    await api.carryForward(today)
+    setNotice('Brought forward. Yesterday is unchanged.')
+    reload()
   }
 
   return (
     <div className="page">
-      <header className="today-header">
-        <p className="today-header__date">{formatLongDate()}</p>
-        <h1 className="today-header__greeting">{greetingFor()}.</h1>
-      </header>
-
-      <form className="quick-add" onSubmit={handleQuickAdd}>
-        <label className="sr-only" htmlFor="today-quick-add">
-          Add a task for today
-        </label>
-        <input
-          id="today-quick-add"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          placeholder="Add a task for today…"
-          maxLength={200}
-          autoComplete="off"
-        />
-        <button
-          type="submit"
-          className="btn btn--primary"
-          disabled={pending || title.trim() === ''}
-        >
-          <PlusIcon size={18} />
-          {pending ? 'Adding…' : 'Add'}
-        </button>
-      </form>
-
-      {actionError ? <ErrorBanner message={actionError} /> : null}
-      {error ? <ErrorBanner message={error} onRetry={reload} /> : null}
+      <div className="page-head-row">
+        <header className="today-header">
+          <p className="today-header__date">{formatLongDate()}</p>
+          <h1 className="today-header__greeting">{greetingFor()}.</h1>
+        </header>
+        <ViewSwitch />
+      </div>
 
       {loading && !data ? (
         <LoadingRows rows={5} />
       ) : (
         <>
-          <section className="section">
-            <div className="section__header">
-              <h2>Needs attention</h2>
-              {attention.length > 0 ? (
-                <Link className="text-link" to="/tasks">
-                  View all
-                </Link>
-              ) : null}
-            </div>
-            {attention.length > 0 ? (
-              <div className="list">
-                {attention.map((task) => (
-                  <TaskRow
-                    key={task.id}
-                    task={task}
-                    projectName={
-                      task.project_id !== null
-                        ? projectNames.get(task.project_id)
-                        : null
-                    }
-                    onToggle={handleToggle}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="quiet">Nothing is overdue or due today.</p>
-            )}
-          </section>
+          <form className="quick-add" onSubmit={handleQuickAdd}>
+            <label className="sr-only" htmlFor="today-quick-add">
+              Capture a task for today
+            </label>
+            <input
+              id="today-quick-add"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="Capture a task for today…"
+              maxLength={200}
+              autoComplete="off"
+            />
+            <button
+              type="submit"
+              className="btn btn--primary"
+              disabled={pending || title.trim() === ''}
+            >
+              <PlusIcon size={18} />
+              {pending ? 'Adding…' : 'Add'}
+            </button>
+          </form>
 
-          <section className="section">
-            <div className="section__header">
-              <h2>Active projects</h2>
-              {projects.length > 0 ? (
-                <Link className="text-link" to="/projects">
-                  All projects
-                </Link>
-              ) : null}
-            </div>
+          {actionError ? <ErrorBanner message={actionError} /> : null}
+          {error ? <ErrorBanner message={error} onRetry={reload} /> : null}
+          {notice ? (
+            <p className="notice" role="status">
+              {notice}
+            </p>
+          ) : null}
 
-            {projects.length === 0 ? (
-              <EmptyState
-                title="Let's give the day a shape. Start with one project."
-                action={
-                  <Link className="btn btn--ghost" to="/projects">
-                    Create a project
-                  </Link>
-                }
-              />
-            ) : activeProjects.length > 0 ? (
-              <div className="project-strip">
-                {activeProjects.map((project) => (
-                  <Link
-                    className="project-card"
-                    key={project.id}
-                    to={`/projects/${project.id}`}
-                  >
-                    <div className="project-card__top">
-                      <span className="project-card__title">
-                        {project.title}
-                      </span>
-                      <StatusPill status={project.status} />
-                    </div>
-                    <span className="project-card__meta">
-                      {project.completed_task_count}/{project.task_count} tasks
-                    </span>
-                    <ProgressBar
-                      completed={project.completed_task_count}
-                      total={project.task_count}
-                    />
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <p className="quiet">
-                No active projects right now. Pick one in{' '}
-                <Link className="text-link" to="/projects">
-                  Projects
-                </Link>{' '}
-                when you are ready.
-              </p>
-            )}
-          </section>
+          <PlanEditor
+            key={planKey}
+            plan={data?.plan ?? null}
+            tasks={data?.tasks ?? []}
+            projectNames={projectNames}
+            capacityMinutes={
+              data?.settings.daily_capacity_minutes ??
+              data?.plan?.capacity_minutes ??
+              180
+            }
+            carryCandidates={data?.carry ?? []}
+            onSave={handleSavePlan}
+            onToggleTask={handleToggleTask}
+            onCarryForward={handleCarryForward}
+          />
 
-          <p className="quiet quiet--footnote">
-            Daily planning arrives in the next milestone.
-          </p>
+          {data ? <MomentumStrip momentum={data.momentum} /> : null}
+
+          {data ? (
+            <p className="quiet quiet--footnote">
+              {data.guard.active_count} of {data.guard.limit} active projects.
+              Keep the list short. <Link className="text-link" to="/projects">Open projects</Link>
+            </p>
+          ) : null}
         </>
       )}
     </div>

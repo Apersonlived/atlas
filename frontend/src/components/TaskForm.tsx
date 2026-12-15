@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { PRIORITIES, TASK_STATUSES } from '../constants'
 import { api, errorMessage } from '../services/api'
@@ -7,7 +7,9 @@ import type { Priority, Project, Task, TaskStatus } from '../types/models'
 interface TaskFormProps {
   task?: Task
   projects: Project[]
+  tasks?: Task[]
   defaultProjectId?: number
+  defaultParentTaskId?: number
   onSaved: (task: Task) => void
   onCancel: () => void
 }
@@ -15,13 +17,16 @@ interface TaskFormProps {
 export function TaskForm({
   task,
   projects,
+  tasks = [],
   defaultProjectId,
+  defaultParentTaskId,
   onSaved,
   onCancel,
 }: TaskFormProps) {
   const titleId = useId()
   const descriptionId = useId()
   const projectId = useId()
+  const parentId = useId()
   const statusId = useId()
   const priorityId = useId()
   const dueDateId = useId()
@@ -35,6 +40,13 @@ export function TaskForm({
       ? String(task.project_id)
       : defaultProjectId !== undefined
         ? String(defaultProjectId)
+        : '',
+  )
+  const [parentTaskId, setParentTaskId] = useState(
+    task?.parent_task_id !== null && task?.parent_task_id !== undefined
+      ? String(task.parent_task_id)
+      : defaultParentTaskId !== undefined
+        ? String(defaultParentTaskId)
         : '',
   )
   const [status, setStatus] = useState<TaskStatus>(task?.status ?? 'Todo')
@@ -51,6 +63,36 @@ export function TaskForm({
   const [estimateError, setEstimateError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+
+  const hasSubtasks = (task?.subtask_count ?? 0) > 0
+  const parentTask =
+    parentTaskId === ''
+      ? null
+      : tasks.find((candidate) => candidate.id === Number(parentTaskId)) ?? null
+
+  // Subtasks live one level deep and inherit their parent's project, so only
+  // top-level tasks can become a parent.
+  const parentCandidates = useMemo(
+    () =>
+      tasks.filter(
+        (candidate) =>
+          candidate.parent_task_id === null && candidate.id !== task?.id,
+      ),
+    [tasks, task?.id],
+  )
+
+  function handleParentChange(value: string) {
+    setParentTaskId(value)
+    if (value === '') {
+      return
+    }
+    const selected = tasks.find((candidate) => candidate.id === Number(value))
+    if (selected) {
+      setProject(
+        selected.project_id === null ? '' : String(selected.project_id),
+      )
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -75,12 +117,19 @@ export function TaskForm({
     setFormError(null)
     setPending(true)
 
+    const resolvedProjectId = parentTask
+      ? parentTask.project_id
+      : project === ''
+        ? null
+        : Number(project)
+
     const payload = {
       title: trimmedTitle,
       description: description.trim() === '' ? null : description.trim(),
       status,
       priority,
-      project_id: project === '' ? null : Number(project),
+      project_id: resolvedProjectId,
+      parent_task_id: parentTask ? parentTask.id : null,
       due_date: dueDate === '' ? null : dueDate,
       estimated_minutes: estimateValue,
     }
@@ -128,11 +177,38 @@ export function TaskForm({
       </div>
 
       <div className="field">
+        <label htmlFor={parentId}>Parent task</label>
+        <select
+          id={parentId}
+          value={parentTaskId}
+          onChange={(event) => handleParentChange(event.target.value)}
+          disabled={hasSubtasks}
+          aria-describedby={`${parentId}-hint`}
+        >
+          <option value="">No parent (top-level task)</option>
+          {parentCandidates.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.title}
+            </option>
+          ))}
+        </select>
+        <p className="field__hint" id={`${parentId}-hint`}>
+          {hasSubtasks
+            ? 'This task has subtasks, so it stays a top-level task.'
+            : 'Subtasks are one level deep and inherit their parent’s project.'}
+        </p>
+      </div>
+
+      <div className="field">
         <label htmlFor={projectId}>Project</label>
         <select
           id={projectId}
           value={project}
-          onChange={(event) => setProject(event.target.value)}
+          onChange={(event) => {
+            setProject(event.target.value)
+            setParentTaskId('')
+          }}
+          disabled={parentTask !== null}
         >
           <option value="">No project (standalone)</option>
           {projects.map((item) => (
@@ -141,6 +217,11 @@ export function TaskForm({
             </option>
           ))}
         </select>
+        {parentTask ? (
+          <p className="field__hint">
+            Inherited from the parent task so they stay together.
+          </p>
+        ) : null}
       </div>
 
       <div className="field-row">

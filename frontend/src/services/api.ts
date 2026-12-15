@@ -1,7 +1,16 @@
 import type {
+  CarryForwardItem,
+  CommitmentSettings,
+  CommitmentSettingsUpdate,
+  Momentum,
+  Overview,
+  Plan,
+  PlanSummary,
+  PlanUpsertInput,
   Project,
   ProjectCreateInput,
   ProjectFilters,
+  ProjectGuard,
   ProjectUpdateInput,
   Task,
   TaskCreateInput,
@@ -174,5 +183,79 @@ export const api = {
 
   deleteTask(taskId: number): Promise<void> {
     return request<void>(`/tasks/${taskId}`, { method: 'DELETE' })
+  },
+
+  getPlan(planDate: string): Promise<Plan> {
+    return request<Plan>(`/plans/${planDate}`)
+  },
+
+  getPlanSummary(planDate: string): Promise<PlanSummary> {
+    return request<PlanSummary>(`/plans/${planDate}/summary`)
+  },
+
+  savePlan(planDate: string, payload: PlanUpsertInput): Promise<Plan> {
+    return request<Plan>(`/plans/${planDate}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  listPlans(
+    filters: { from_date?: string; to_date?: string; limit?: number } = {},
+  ): Promise<PlanSummary[]> {
+    return request<PlanSummary[]>(
+      `/plans${queryString({
+        from_date: filters.from_date,
+        to_date: filters.to_date,
+        limit: filters.limit,
+      })}`,
+    )
+  },
+
+  getCarryForward(
+    planDate: string,
+    fromDate?: string,
+  ): Promise<CarryForwardItem[]> {
+    return request<CarryForwardItem[]>(
+      `/plans/${planDate}/carry-forward${queryString({
+        from_date: fromDate,
+      })}`,
+    )
+  },
+
+  carryForward(planDate: string, fromDate?: string): Promise<Plan> {
+    return request<Plan>(
+      `/plans/${planDate}/carry-forward${queryString({
+        from_date: fromDate,
+      })}`,
+      { method: 'POST' },
+    )
+  },
+
+  getMomentum(days = 14): Promise<Momentum> {
+    return request<Momentum>(`/momentum${queryString({ days })}`)
+  },
+
+  getOverview(periodDays = 7): Promise<Overview> {
+    return request<Overview>(
+      `/overview${queryString({ period_days: periodDays })}`,
+    )
+  },
+
+  getProjectGuard(): Promise<ProjectGuard> {
+    return request<ProjectGuard>('/projects/guard')
+  },
+
+  getCommitmentSettings(): Promise<CommitmentSettings> {
+    return request<CommitmentSettings>('/settings/commitment')
+  },
+
+  updateCommitmentSettings(
+    payload: CommitmentSettingsUpdate,
+  ): Promise<CommitmentSettings> {
+    return request<CommitmentSettings>('/settings/commitment', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
   },
 }

@@ -141,6 +141,14 @@ export function CloseIcon({ size }: IconProps) {
   )
 }
 
+export function StarIcon({ size }: IconProps) {
+  return (
+    <BaseIcon size={size}>
+      <path d="M12 4.2l2.3 4.7 5.2.8-3.8 3.7.9 5.2-4.6-2.5-4.6 2.5.9-5.2L4.5 9.7l5.2-.8z" />
+    </BaseIcon>
+  )
+}
+
 export function ChevronDownIcon({ size }: IconProps) {
   return (
     <BaseIcon size={size}>

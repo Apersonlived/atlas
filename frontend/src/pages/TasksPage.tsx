@@ -40,6 +40,32 @@ interface TasksData {
   projects: Project[]
 }
 
+// Keep a subtask directly under its parent when both are visible.
+function arrangeWithChildren(items: Task[]): Task[] {
+  const ids = new Set(items.map((task) => task.id))
+  const children = new Map<number, Task[]>()
+  const roots: Task[] = []
+
+  for (const item of items) {
+    if (item.parent_task_id !== null && ids.has(item.parent_task_id)) {
+      const siblings = children.get(item.parent_task_id) ?? []
+      siblings.push(item)
+      children.set(item.parent_task_id, siblings)
+    } else {
+      roots.push(item)
+    }
+  }
+
+  const ordered: Task[] = []
+  for (const root of roots) {
+    ordered.push(root)
+    for (const child of children.get(root.id) ?? []) {
+      ordered.push(child)
+    }
+  }
+  return ordered
+}
+
 export function TasksPage() {
   const load = useCallback(async (): Promise<TasksData> => {
     const [tasks, projects] = await Promise.all([
@@ -58,6 +84,7 @@ export function TasksPage() {
   const [search, setSearch] = useState('')
 
   const [newOpen, setNewOpen] = useState(false)
+  const [newParent, setNewParent] = useState<Task | null>(null)
   const [editing, setEditing] = useState<Task | null>(null)
   const [deleting, setDeleting] = useState<Task | null>(null)
   const [quickTitle, setQuickTitle] = useState('')
@@ -138,6 +165,8 @@ export function TasksPage() {
     return a.due_date.localeCompare(b.due_date)
   })
 
+  const arranged = arrangeWithChildren(sorted)
+
   const openGroups = useMemo(() => {
     const today = localDateString()
     const overdue: Task[] = []
@@ -146,7 +175,7 @@ export function TasksPage() {
     const later: Task[] = []
     const noDate: Task[] = []
 
-    for (const task of sorted) {
+    for (const task of arranged) {
       if (task.status === 'Completed') {
         continue
       }
@@ -172,9 +201,9 @@ export function TasksPage() {
       { label: 'Later', tasks: later },
       { label: 'No date', tasks: noDate },
     ].filter((group) => group.tasks.length > 0)
-  }, [sorted])
+  }, [arranged])
 
-  const completed = sorted.filter((task) => task.status === 'Completed')
+  const completed = arranged.filter((task) => task.status === 'Completed')
   const hasFilters =
     urgency !== 'All' ||
     statusFilter !== 'All' ||
@@ -235,6 +264,11 @@ export function TasksPage() {
     setSearch('')
   }
 
+  function openNewTask(parent: Task | null = null) {
+    setNewParent(parent)
+    setNewOpen(true)
+  }
+
   const totalOpen = tasks.filter((task) => task.status !== 'Completed').length
 
   return (
@@ -243,7 +277,7 @@ export function TasksPage() {
         <button
           type="button"
           className="btn btn--primary"
-          onClick={() => setNewOpen(true)}
+          onClick={() => openNewTask()}
         >
           <PlusIcon size={18} />
           New task
@@ -390,7 +424,7 @@ export function TasksPage() {
             <button
               type="button"
               className="btn btn--ghost"
-              onClick={() => setNewOpen(true)}
+              onClick={() => openNewTask()}
             >
               New task
             </button>
@@ -436,6 +470,7 @@ export function TasksPage() {
                     onToggle={handleToggle}
                     onEdit={setEditing}
                     onDelete={setDeleting}
+                    onAddSubtask={openNewTask}
                   />
                 ))}
               </div>
@@ -469,6 +504,7 @@ export function TasksPage() {
                       onToggle={handleToggle}
                       onEdit={setEditing}
                       onDelete={setDeleting}
+                      onAddSubtask={openNewTask}
                     />
                   ))}
                 </div>
@@ -484,15 +520,35 @@ export function TasksPage() {
         </>
       )}
 
-      <Modal open={newOpen} title="New task" onClose={() => setNewOpen(false)}>
-        <TaskForm
-          projects={projects}
-          onSaved={() => {
-            setNewOpen(false)
-            reload()
-          }}
-          onCancel={() => setNewOpen(false)}
-        />
+      <Modal
+        open={newOpen}
+        title={newParent ? 'New subtask' : 'New task'}
+        onClose={() => {
+          setNewOpen(false)
+          setNewParent(null)
+        }}
+      >
+        {newOpen ? (
+          <TaskForm
+            projects={projects}
+            tasks={tasks}
+            defaultProjectId={
+              newParent?.project_id === null
+                ? undefined
+                : newParent?.project_id
+            }
+            defaultParentTaskId={newParent?.id}
+            onSaved={() => {
+              setNewOpen(false)
+              setNewParent(null)
+              reload()
+            }}
+            onCancel={() => {
+              setNewOpen(false)
+              setNewParent(null)
+            }}
+          />
+        ) : null}
       </Modal>
 
       <Modal
@@ -504,6 +560,7 @@ export function TasksPage() {
           <TaskForm
             task={editing}
             projects={projects}
+            tasks={tasks}
             onSaved={() => {
               setEditing(null)
               reload()
