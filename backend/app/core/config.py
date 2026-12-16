@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     frontend_port: int = 5173
     frontend_origin: str = "http://localhost:5173"
 
+    # When set, FastAPI serves the built frontend from this directory so a
+    # single-origin deployment needs only one web service.
+    static_dir: Path | None = None
+
     # Kept for the CLI that seeds the local bootstrap account.
     bootstrap_email: str = "owner@atlas.local"
 
