@@ -92,7 +92,7 @@ async def _active_project_count(session: AsyncSession, user_id: int) -> int:
     return int(count or 0)
 
 
-async def _require_active_capacity(
+async def require_active_capacity(
     session: AsyncSession, user_id: int
 ) -> None:
     settings = await settings_service.get_commitment_settings(session, user_id)
@@ -120,7 +120,7 @@ async def create_project(
 
     data = payload.model_dump()
     if data["status"] == ProjectStatus.ACTIVE:
-        await _require_active_capacity(session, user_id)
+        await require_active_capacity(session, user_id)
 
     project = Project(user_id=user_id, **data)
     session.add(project)
@@ -143,7 +143,7 @@ async def update_project(
         data.get("status") == ProjectStatus.ACTIVE
         and project.status != ProjectStatus.ACTIVE
     ):
-        await _require_active_capacity(session, project.user_id)
+        await require_active_capacity(session, project.user_id)
 
     for field, value in data.items():
         setattr(project, field, value)

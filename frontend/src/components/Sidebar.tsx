@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ComponentType } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import {
@@ -25,15 +26,22 @@ const primaryItems = [
 ]
 
 const secondaryItems = [
-  { to: '/inbox', label: 'Inbox', icon: InboxIcon, enabled: false },
+  { to: '/inbox', label: 'Inbox', icon: InboxIcon, enabled: true },
   { to: '/calendar', label: 'Calendar', icon: CalendarIcon, enabled: false },
 ]
 
-const moreItems = [
-  { label: 'Reflect', icon: ReflectIcon },
-  { label: 'Inbox', icon: InboxIcon },
-  { label: 'Calendar', icon: CalendarIcon },
-  { label: 'Settings', icon: SettingsIcon },
+interface MoreItem {
+  label: string
+  icon: ComponentType<{ size?: number }>
+  to?: string
+  enabled: boolean
+}
+
+const moreItems: MoreItem[] = [
+  { label: 'Reflect', icon: ReflectIcon, enabled: false },
+  { to: '/inbox', label: 'Inbox', icon: InboxIcon, enabled: true },
+  { label: 'Calendar', icon: CalendarIcon, enabled: false },
+  { label: 'Settings', icon: SettingsIcon, enabled: false },
 ]
 
 const COMING_SOON = 'Coming in a later milestone'
@@ -118,16 +126,28 @@ export function Sidebar() {
               const Icon = item.icon
               return (
                 <li key={item.label}>
-                  <span
-                    className="nav__link nav__link--disabled"
-                    role="link"
-                    aria-disabled="true"
-                    aria-label={`${item.label} — ${COMING_SOON}`}
-                    title={`${item.label} — ${COMING_SOON}`}
-                  >
-                    <Icon />
-                    <span className="nav__label">{item.label}</span>
-                  </span>
+                  {item.enabled ? (
+                    <NavLink
+                      to={item.to}
+                      className={navClass}
+                      aria-label={item.label}
+                      title={item.label}
+                    >
+                      <Icon />
+                      <span className="nav__label">{item.label}</span>
+                    </NavLink>
+                  ) : (
+                    <span
+                      className="nav__link nav__link--disabled"
+                      role="link"
+                      aria-disabled="true"
+                      aria-label={`${item.label} — ${COMING_SOON}`}
+                      title={`${item.label} — ${COMING_SOON}`}
+                    >
+                      <Icon />
+                      <span className="nav__label">{item.label}</span>
+                    </span>
+                  )}
                 </li>
               )
             })}
@@ -217,14 +237,25 @@ export function Sidebar() {
               const Icon = item.icon
               return (
                 <li key={item.label}>
-                  <span
-                    className="more-sheet__item more-sheet__item--disabled"
-                    aria-disabled="true"
-                  >
-                    <Icon />
-                    <span>{item.label}</span>
-                    <span className="more-sheet__soon">Soon</span>
-                  </span>
+                  {item.enabled && item.to ? (
+                    <Link
+                      to={item.to}
+                      className="more-sheet__item"
+                      onClick={() => setMoreOpen(false)}
+                    >
+                      <Icon />
+                      <span>{item.label}</span>
+                    </Link>
+                  ) : (
+                    <span
+                      className="more-sheet__item more-sheet__item--disabled"
+                      aria-disabled="true"
+                    >
+                      <Icon />
+                      <span>{item.label}</span>
+                      <span className="more-sheet__soon">Soon</span>
+                    </span>
+                  )}
                 </li>
               )
             })}

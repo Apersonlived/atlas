@@ -7,6 +7,7 @@ uses for autogeneration and tests use for schema creation.
 from app.models.commitment import CommitmentSettings
 from app.models.daily_outcome import DailyOutcome
 from app.models.daily_plan import DailyPlan, DailyPlanItem
+from app.models.idea import Idea
 from app.models.project import Project
 from app.models.session import Session
 from app.models.task import Task
@@ -17,6 +18,7 @@ __all__ = [
     "DailyOutcome",
     "DailyPlan",
     "DailyPlanItem",
+    "Idea",
     "Project",
     "Session",
     "Task",

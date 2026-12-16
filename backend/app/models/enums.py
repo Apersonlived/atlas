@@ -33,6 +33,14 @@ class DailyOutcomeState(str, Enum):
     NEUTRAL = "neutral"
 
 
+class IdeaStatus(str, Enum):
+    """Lifecycle of an Idea Inbox entry."""
+
+    PARKED = "parked"
+    PROMOTED = "promoted"
+    DISCARDED = "discarded"
+
+
 def enum_values(enum_class: type[Enum]) -> list[str]:
     """Return member values so the database stores the SRS labels."""
 

@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from app.models.commitment import CommitmentSettings
     from app.models.daily_outcome import DailyOutcome
     from app.models.daily_plan import DailyPlan
+    from app.models.idea import Idea
     from app.models.project import Project
     from app.models.session import Session
     from app.models.task import Task
@@ -51,5 +52,8 @@ class User(Base):
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )
     commitment_settings: Mapped["CommitmentSettings | None"] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    ideas: Mapped[list["Idea"]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )

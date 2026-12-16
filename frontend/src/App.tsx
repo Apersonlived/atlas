@@ -3,6 +3,7 @@ import { AppShell } from './components/AppShell'
 import { RequireAuth } from './components/RequireAuth'
 import { AccountPage } from './pages/AccountPage'
 import { ComingSoonPage } from './pages/ComingSoonPage'
+import { InboxPage } from './pages/InboxPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { OverviewPage } from './pages/OverviewPage'
@@ -28,7 +29,7 @@ function App() {
           <Route path="tasks" element={<TasksPage />} />
           <Route path="focus" element={<ComingSoonPage section="Focus" />} />
           <Route path="reflect" element={<ComingSoonPage section="Reflect" />} />
-          <Route path="inbox" element={<ComingSoonPage section="Inbox" />} />
+          <Route path="inbox" element={<InboxPage />} />
           <Route
             path="calendar"
             element={<ComingSoonPage section="Calendar" />}

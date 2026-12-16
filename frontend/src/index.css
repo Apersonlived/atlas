@@ -2353,3 +2353,143 @@ button:disabled {
     padding: 24px 20px;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* M3: Idea Inbox                                                     */
+/* ------------------------------------------------------------------ */
+
+.idea-capture {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.idea-capture__intro {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.idea-capture__intro h2 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.idea-capture .form {
+  gap: 12px;
+}
+
+.idea-capture .form-actions {
+  padding-top: 0;
+}
+
+.idea-list {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.idea-list > * + * {
+  border-top: 1px solid var(--border);
+}
+
+.idea-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  flex-wrap: wrap;
+}
+
+.idea-row__body {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.idea-row__heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.idea-row__title {
+  font-size: 15px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.idea-row__note {
+  font-size: 14px;
+  color: var(--ink-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.idea-row__meta {
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.idea-row__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.idea-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.idea-badge--promoted {
+  color: var(--success);
+  background: var(--success-soft);
+}
+
+.idea-badge--discarded {
+  color: var(--ink-muted);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+
+.notice {
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--success-soft);
+  color: var(--success);
+  font-size: 13px;
+}
+
+@media (max-width: 767px) {
+  .idea-capture {
+    padding: 16px;
+  }
+
+  .idea-row {
+    padding: 14px 16px;
+  }
+
+  .idea-row__actions {
+    width: 100%;
+  }
+}

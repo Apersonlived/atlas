@@ -3,6 +3,9 @@ import type {
   CarryForwardItem,
   CommitmentSettings,
   CommitmentSettingsUpdate,
+  Idea,
+  IdeaCreateInput,
+  IdeaStatus,
   LoginInput,
   Momentum,
   Overview,
@@ -14,6 +17,7 @@ import type {
   ProjectFilters,
   ProjectGuard,
   ProjectUpdateInput,
+  PromoteIdeaInput,
   RegisterInput,
   Task,
   TaskCreateInput,
@@ -126,6 +130,32 @@ export const api = {
 
   getAccount(): Promise<Account> {
     return request<Account>('/auth/me')
+  },
+
+  listIdeas(status?: IdeaStatus): Promise<Idea[]> {
+    return request<Idea[]>(`/ideas${queryString({ status })}`)
+  },
+
+  createIdea(payload: IdeaCreateInput): Promise<Idea> {
+    return request<Idea>('/ideas', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  promoteIdea(ideaId: number, payload: PromoteIdeaInput): Promise<Idea> {
+    return request<Idea>(`/ideas/${ideaId}/promote`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  discardIdea(ideaId: number): Promise<Idea> {
+    return request<Idea>(`/ideas/${ideaId}/discard`, { method: 'POST' })
+  },
+
+  deleteIdea(ideaId: number): Promise<void> {
+    return request<void>(`/ideas/${ideaId}`, { method: 'DELETE' })
   },
 
   listProjects(filters: ProjectFilters = {}): Promise<Project[]> {

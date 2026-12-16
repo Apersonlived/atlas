@@ -220,6 +220,28 @@ export interface CommitmentSettingsUpdate {
   momentum_enabled?: boolean
 }
 
+export type IdeaStatus = 'parked' | 'promoted' | 'discarded'
+
+export interface Idea {
+  id: number
+  title: string
+  note: string | null
+  status: IdeaStatus
+  project_id: number | null
+  created_at: string
+  updated_at: string
+}
+
+export interface IdeaCreateInput {
+  title: string
+  note?: string | null
+}
+
+export interface PromoteIdeaInput {
+  status?: ProjectStatus
+  priority?: Priority
+}
+
 export interface Account {
   id: number
   email: string

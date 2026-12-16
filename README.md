@@ -8,17 +8,19 @@ your progress without punishment or unnecessary complexity.
 ## Project status
 
 Milestone 1 (Application Foundation) and Milestone 2 (Planning, Subtasks,
-Commitment Guard) are implemented. The backend skeleton, user-scoped PostgreSQL
-schema, migrations, project/task CRUD, daily plans, momentum, and health endpoints
-are in place. The React application provides Today with a daily plan editor,
-Overview, plan history, Projects, and Tasks against those APIs. Other navigation
-sections are visible but disabled until their milestones land.
+Commitment Guard) are implemented. Milestone 3 (Accounts, Idea Inbox, Export)
+is in progress: accounts with isolated workspaces and the Idea Inbox are
+available. The backend skeleton, user-scoped PostgreSQL schema, migrations,
+project/task CRUD, daily plans, momentum, and health endpoints are in place.
+The React application provides Today with a daily plan editor, Overview, plan
+history, Projects, Tasks, the Idea Inbox, and an Account page against those
+APIs. Other navigation sections are visible but disabled until their milestones
+land.
 
 The approved scope (v1.3) is a multi-account application with isolated personal
 workspaces, daily planning, optional one-level subtasks, focus sessions, data
 export, ICS calendar export, free mobile notifications, and inline AI
-assistance. Authentication is implemented in Milestone 3; the current build uses
-a bootstrap account. The deployment target is a free-tier public portfolio demo.
+assistance. The deployment target is a free-tier public portfolio demo.
 
 The approved UX merges Dashboard and Daily Plan into a Today view with a
 separate Overview summary, keeps daily-plan history, and uses sage, apricot,
@@ -117,8 +119,16 @@ alembic upgrade head
 python -m app.cli.bootstrap
 ```
 
-The bootstrap command is idempotent. It creates the Milestone 1 account that
-owns all data until authentication lands in Milestone 3.
+The bootstrap command is idempotent. If the account does not exist yet, it
+creates it without a password. Set or reset a password from the interactive CLI:
+
+```powershell
+python -m app.cli.password owner@atlas.local
+```
+
+The command prompts twice, validates the password, and revokes every existing
+session for that account. Run it interactively; piped stdin is not supported on
+Windows.
 
 ### 5. Frontend
 
@@ -132,7 +142,7 @@ Vite reads `VITE_API_URL` from the repository `.env` (configured through
 `envDir`). It is set to `/api`, and the dev server proxies `/api` to the
 backend on port 8000, so the browser sees a single origin just like production.
 If it is unset, the client also falls back to `/api`. Start the backend first so
-the Today, Projects, and Tasks views can load data.
+the Today, Projects, Tasks, and Inbox views can load data.
 
 ## Commands
 
@@ -143,6 +153,7 @@ the Today, Projects, and Tasks views can load data.
 | Apply migrations | `cd backend; .\.venv\Scripts\Activate.ps1; alembic upgrade head` |
 | Roll back one migration | `cd backend; .\.venv\Scripts\Activate.ps1; alembic downgrade -1` |
 | Create or confirm the bootstrap account | `cd backend; .\.venv\Scripts\Activate.ps1; python -m app.cli.bootstrap` |
+| Set or reset an account password | `cd backend; .\.venv\Scripts\Activate.ps1; python -m app.cli.password <email>` |
 | Run the frontend | `cd frontend; pnpm dev` |
 | Frontend checks | `cd frontend; pnpm build; pnpm lint; pnpm test` |
 
@@ -163,6 +174,31 @@ automatically.
 
 `GET /health` reports liveness. `GET /health/db` checks the database connection
 and returns `503` when it is unavailable.
+
+## Accounts
+
+- Register and sign in at `/register` and `/login`. Passwords are hashed with
+  Argon2id and must be 12–128 characters.
+- Sessions use an HttpOnly, SameSite=Lax cookie. The token is hashed in the
+  database, expires after 14 days, and is never stored in `localStorage`.
+- Every query is scoped to the signed-in account. Another account's resources
+  return the same not-found response as missing resources.
+- Login and registration are rate-limited. Limits are held in process memory,
+  so they reset on restart or a free-tier cold start.
+- Registration is open. Set `REGISTRATION_INVITE_CODE` to require an invite
+  code before an account is created.
+- Destructive actions and sign-out live on the Account page. Use the CLI
+  command above for password resets; there is no email reset in this scope.
+
+## Idea Inbox
+
+- The Inbox (`/inbox`) captures an idea with a title and an optional note,
+  without turning it into a project immediately.
+- Parked ideas can be promoted, which creates a project titled after the idea
+  and links the two. Promotion defaults to `Planned` so the active-project
+  limit never blocks it; you can choose another status in the dialog.
+- Discarding keeps the idea in History until you delete it permanently.
+  Permanently deleting an idea never deletes its linked project.
 
 ## Daily planning
 
@@ -188,11 +224,11 @@ and returns `503` when it is unavailable.
 
 ## Not yet available
 
-- Login and registration (Milestone 3).
-- Focus sessions, reflections, export, calendar, notifications, and AI
-  assistance (later milestones).
-- Focus, Reflect, Inbox, Calendar, and Settings screens. Their navigation items
-  are disabled and marked "Coming in a later milestone".
+- Data export and account deletion (Milestone 3, in progress).
+- Focus sessions, reflections, calendar, notifications, and AI assistance
+  (later milestones).
+- Focus, Reflect, Calendar, and Settings screens. Their navigation items are
+  disabled and marked "Coming in a later milestone".
 
 ## Verification
 

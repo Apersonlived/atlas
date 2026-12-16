@@ -128,6 +128,7 @@ async def test_protected_routes_require_a_session(api_client: AsyncClient) -> No
         "/api/projects",
         "/api/projects/guard",
         "/api/tasks",
+        "/api/ideas",
         "/api/plans/2026-12-15",
         "/api/momentum",
         "/api/overview",
