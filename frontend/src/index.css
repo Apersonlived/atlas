@@ -2348,6 +2348,29 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+.account-card__section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.account-card__heading {
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+}
+
+.export-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.export-grid .btn {
+  text-decoration: none;
+}
+
 @media (max-width: 480px) {
   .auth-card {
     padding: 24px 20px;

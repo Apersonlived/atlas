@@ -164,6 +164,14 @@ describe('authentication', () => {
     )
 
     expect(await screen.findByText('owner@example.com')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'JSON bundle' })).toHaveAttribute(
+      'href',
+      '/api/export/json',
+    )
+    expect(screen.getByRole('link', { name: 'Ideas CSV' })).toHaveAttribute(
+      'href',
+      '/api/export/csv/ideas',
+    )
 
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
 

@@ -9,13 +9,13 @@ your progress without punishment or unnecessary complexity.
 
 Milestone 1 (Application Foundation) and Milestone 2 (Planning, Subtasks,
 Commitment Guard) are implemented. Milestone 3 (Accounts, Idea Inbox, Export)
-is in progress: accounts with isolated workspaces and the Idea Inbox are
-available. The backend skeleton, user-scoped PostgreSQL schema, migrations,
-project/task CRUD, daily plans, momentum, and health endpoints are in place.
-The React application provides Today with a daily plan editor, Overview, plan
-history, Projects, Tasks, the Idea Inbox, and an Account page against those
-APIs. Other navigation sections are visible but disabled until their milestones
-land.
+is in progress: accounts with isolated workspaces, the Idea Inbox, and data
+export are available. The backend skeleton, user-scoped PostgreSQL schema,
+migrations, project/task CRUD, daily plans, momentum, and health endpoints are
+in place. The React application provides Today with a daily plan editor,
+Overview, plan history, Projects, Tasks, the Idea Inbox, and an Account page
+with data exports against those APIs. Other navigation sections are visible but
+disabled until their milestones land.
 
 The approved scope (v1.3) is a multi-account application with isolated personal
 workspaces, daily planning, optional one-level subtasks, focus sessions, data
@@ -200,6 +200,19 @@ and returns `503` when it is unavailable.
 - Discarding keeps the idea in History until you delete it permanently.
   Permanently deleting an idea never deletes its linked project.
 
+## Data export
+
+- The Account page downloads a JSON bundle and per-entity CSV files.
+- The JSON bundle contains the account email, commitment settings, projects,
+  tasks, ideas, daily plans with their items, and daily outcomes. It carries a
+  `schema_version` and an `exported_at` timestamp and never includes password
+  hashes or session tokens.
+- CSV exports cover projects, tasks, ideas, daily plans, plan items, and daily
+  outcomes. Rows are ordered by id (or by date for plans and outcomes) so
+  repeated exports are stable.
+- Exports are read-only and scoped to the signed-in account. There is no import
+  endpoint.
+
 ## Daily planning
 
 - Today holds the current plan: add tasks, set planned minutes, choose exactly
@@ -224,7 +237,7 @@ and returns `503` when it is unavailable.
 
 ## Not yet available
 
-- Data export and account deletion (Milestone 3, in progress).
+- Account deletion (Milestone 3, in progress).
 - Focus sessions, reflections, calendar, notifications, and AI assistance
   (later milestones).
 - Focus, Reflect, Calendar, and Settings screens. Their navigation items are

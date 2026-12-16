@@ -242,6 +242,14 @@ export interface PromoteIdeaInput {
   priority?: Priority
 }
 
+export type ExportEntity =
+  | 'projects'
+  | 'tasks'
+  | 'ideas'
+  | 'daily-plans'
+  | 'daily-plan-items'
+  | 'daily-outcomes'
+
 export interface Account {
   id: number
   email: string

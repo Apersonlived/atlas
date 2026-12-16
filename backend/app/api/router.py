@@ -9,6 +9,7 @@ from fastapi import APIRouter
 
 from app.api.routes import (
     auth,
+    export,
     ideas,
     overview,
     plans,
@@ -19,6 +20,7 @@ from app.api.routes import (
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
+api_router.include_router(export.router)
 api_router.include_router(ideas.router)
 api_router.include_router(projects.router)
 api_router.include_router(tasks.router)

@@ -127,6 +127,13 @@ describe('api client', () => {
     )
   })
 
+  it('builds export download URLs for the current account', () => {
+    expect(api.exportJsonUrl()).toBe('/api/export/json')
+    expect(api.exportCsvUrl('daily-plan-items')).toBe(
+      '/api/export/csv/daily-plan-items',
+    )
+  })
+
   it('signals unauthorized responses so the app can return to sign in', async () => {
     mockFetch(jsonResponse({ detail: 'Please sign in to continue.' }, 401))
     const listener = vi.fn()

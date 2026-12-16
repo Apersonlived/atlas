@@ -3,6 +3,7 @@ import type {
   CarryForwardItem,
   CommitmentSettings,
   CommitmentSettingsUpdate,
+  ExportEntity,
   Idea,
   IdeaCreateInput,
   IdeaStatus,
@@ -156,6 +157,14 @@ export const api = {
 
   deleteIdea(ideaId: number): Promise<void> {
     return request<void>(`/ideas/${ideaId}`, { method: 'DELETE' })
+  },
+
+  exportJsonUrl(): string {
+    return `${API_URL}/export/json`
+  },
+
+  exportCsvUrl(entity: ExportEntity): string {
+    return `${API_URL}/export/csv/${entity}`
   },
 
   listProjects(filters: ProjectFilters = {}): Promise<Project[]> {
