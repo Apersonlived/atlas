@@ -242,6 +242,11 @@ export interface PromoteIdeaInput {
   priority?: Priority
 }
 
+export interface DeleteAccountInput {
+  email: string
+  password: string
+}
+
 export type ExportEntity =
   | 'projects'
   | 'tasks'

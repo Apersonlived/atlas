@@ -146,3 +146,10 @@ async def set_password(session: AsyncSession, email: str, password: str) -> bool
     await session.execute(delete(Session).where(Session.user_id == user.id))
     await session.commit()
     return True
+
+
+async def delete_account(session: AsyncSession, user: User) -> None:
+    """Delete the account; database cascades remove every row it owns."""
+
+    await session.delete(user)
+    await session.commit()

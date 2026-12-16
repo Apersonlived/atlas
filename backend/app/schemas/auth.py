@@ -52,3 +52,21 @@ class AccountRead(BaseModel):
     id: int
     email: str
     created_at: datetime
+
+
+class DeleteAccountRequest(BaseModel):
+    """Payload for `DELETE /api/auth/account`.
+
+    Repeating the email and password keeps a destructive action deliberate and
+    protects against a stray request with a stolen session cookie.
+    """
+
+    email: str = Field(min_length=3, max_length=320)
+    password: SecretStr = Field(max_length=256)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def clean_email(cls, value: object) -> object:
+        if isinstance(value, str):
+            return normalize_email(value)
+        return value

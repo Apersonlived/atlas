@@ -3,6 +3,7 @@ import type {
   CarryForwardItem,
   CommitmentSettings,
   CommitmentSettingsUpdate,
+  DeleteAccountInput,
   ExportEntity,
   Idea,
   IdeaCreateInput,
@@ -165,6 +166,13 @@ export const api = {
 
   exportCsvUrl(entity: ExportEntity): string {
     return `${API_URL}/export/csv/${entity}`
+  },
+
+  deleteAccount(payload: DeleteAccountInput): Promise<void> {
+    return request<void>('/auth/account', {
+      method: 'DELETE',
+      body: JSON.stringify(payload),
+    })
   },
 
   listProjects(filters: ProjectFilters = {}): Promise<Project[]> {

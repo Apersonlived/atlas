@@ -9,13 +9,13 @@ your progress without punishment or unnecessary complexity.
 
 Milestone 1 (Application Foundation) and Milestone 2 (Planning, Subtasks,
 Commitment Guard) are implemented. Milestone 3 (Accounts, Idea Inbox, Export)
-is in progress: accounts with isolated workspaces, the Idea Inbox, and data
-export are available. The backend skeleton, user-scoped PostgreSQL schema,
-migrations, project/task CRUD, daily plans, momentum, and health endpoints are
-in place. The React application provides Today with a daily plan editor,
-Overview, plan history, Projects, Tasks, the Idea Inbox, and an Account page
-with data exports against those APIs. Other navigation sections are visible but
-disabled until their milestones land.
+is nearly complete: accounts with isolated workspaces, the Idea Inbox, data
+export, and account deletion are available. The backend skeleton, user-scoped
+PostgreSQL schema, migrations, project/task CRUD, daily plans, momentum, and
+health endpoints are in place. The React application provides Today with a
+daily plan editor, Overview, plan history, Projects, Tasks, the Idea Inbox, and
+an Account page with exports and deletion against those APIs. Other navigation
+sections are visible but disabled until their milestones land.
 
 The approved scope (v1.3) is a multi-account application with isolated personal
 workspaces, daily planning, optional one-level subtasks, focus sessions, data
@@ -189,6 +189,9 @@ and returns `503` when it is unavailable.
   code before an account is created.
 - Destructive actions and sign-out live on the Account page. Use the CLI
   command above for password resets; there is no email reset in this scope.
+- Deleting an account is permanent and requires typing the signed-in email and
+  the account password. It removes that account's projects, tasks, ideas,
+  plans, outcomes, settings, and sessions; other accounts are untouched.
 
 ## Idea Inbox
 
@@ -237,7 +240,8 @@ and returns `503` when it is unavailable.
 
 ## Not yet available
 
-- Account deletion (Milestone 3, in progress).
+- Public free-tier deployment of the Milestone 3 build (single-origin hosting
+  is the remaining Milestone 3 step).
 - Focus sessions, reflections, calendar, notifications, and AI assistance
   (later milestones).
 - Focus, Reflect, Calendar, and Settings screens. Their navigation items are

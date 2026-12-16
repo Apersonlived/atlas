@@ -1,5 +1,8 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
+import { DeleteAccountForm } from '../components/DeleteAccountForm'
+import { Modal } from '../components/Modal'
 import { PageHeader } from '../components/PageHeader'
 import { api } from '../services/api'
 import type { ExportEntity } from '../types/models'
@@ -16,8 +19,14 @@ const CSV_EXPORTS: { entity: ExportEntity; label: string }[] = [
 export function AccountPage() {
   const { account, logout } = useAuth()
   const navigate = useNavigate()
+  const [deleting, setDeleting] = useState(false)
 
   async function handleLogout() {
+    await logout()
+    navigate('/login', { replace: true })
+  }
+
+  async function handleDeleted() {
     await logout()
     navigate('/login', { replace: true })
   }
@@ -71,6 +80,41 @@ export function AccountPage() {
           </div>
         </div>
       </section>
+
+      <section className="account-card account-card--danger">
+        <div className="account-card__section">
+          <h2 className="account-card__heading">Delete account</h2>
+          <p className="quiet">
+            Permanently deletes this account and everything in it. Export what
+            you want to keep first; this cannot be undone.
+          </p>
+          <div>
+            <button
+              type="button"
+              className="btn btn--danger"
+              onClick={() => setDeleting(true)}
+            >
+              Delete account
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <Modal
+        open={deleting}
+        title="Delete account permanently"
+        onClose={() => setDeleting(false)}
+      >
+        {deleting && account ? (
+          <DeleteAccountForm
+            email={account.email}
+            onCancel={() => setDeleting(false)}
+            onDeleted={() => {
+              void handleDeleted()
+            }}
+          />
+        ) : null}
+      </Modal>
     </div>
   )
 }

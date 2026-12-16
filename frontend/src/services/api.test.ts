@@ -134,6 +134,25 @@ describe('api client', () => {
     )
   })
 
+  it('sends the confirmation credentials when deleting an account', async () => {
+    const fetchMock = mockFetch(new Response(null, { status: 204 }))
+
+    await api.deleteAccount({
+      email: 'owner@example.com',
+      password: 'correct horse battery',
+    })
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/auth/account')
+    expect(init?.method).toBe('DELETE')
+    expect(init?.body).toBe(
+      JSON.stringify({
+        email: 'owner@example.com',
+        password: 'correct horse battery',
+      }),
+    )
+  })
+
   it('signals unauthorized responses so the app can return to sign in', async () => {
     mockFetch(jsonResponse({ detail: 'Please sign in to continue.' }, 401))
     const listener = vi.fn()

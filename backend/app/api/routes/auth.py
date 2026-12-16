@@ -4,8 +4,13 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 
 from app.api.deps import AppSettings, CurrentSession, CurrentUser
 from app.core.config import Settings
-from app.core.security import normalize_email
-from app.schemas.auth import AccountRead, LoginRequest, RegisterRequest
+from app.core.security import normalize_email, verify_password
+from app.schemas.auth import (
+    AccountRead,
+    DeleteAccountRequest,
+    LoginRequest,
+    RegisterRequest,
+)
 from app.services import auth as auth_service
 from app.services import rate_limit
 from app.services.auth import EmailAlreadyRegisteredError, InvalidInviteCodeError
@@ -160,3 +165,30 @@ async def current_account(current_user: CurrentUser) -> AccountRead:
     """Return the signed-in account."""
 
     return AccountRead.model_validate(current_user)
+
+
+@router.delete("/account", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_account(
+    payload: DeleteAccountRequest,
+    response: Response,
+    session: CurrentSession,
+    current_user: CurrentUser,
+    settings: AppSettings,
+) -> None:
+    """Permanently delete the account and everything it owns."""
+
+    if normalize_email(payload.email) != current_user.email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Type the signed-in email to confirm.",
+        )
+    if not verify_password(
+        payload.password.get_secret_value(), current_user.password_hash
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="That password is not correct.",
+        )
+
+    await auth_service.delete_account(session, current_user)
+    _clear_session_cookie(response, settings)

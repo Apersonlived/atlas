@@ -2371,6 +2371,14 @@ button:disabled {
   text-decoration: none;
 }
 
+.account-card--danger {
+  border-color: var(--danger-soft);
+}
+
+.account-card--danger .account-card__heading {
+  color: var(--danger);
+}
+
 @media (max-width: 480px) {
   .auth-card {
     padding: 24px 20px;
