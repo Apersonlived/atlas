@@ -13,6 +13,9 @@ RUN pnpm build
 FROM python:3.14-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
+# Render terminates TLS in front of the container. Trust its forwarded headers
+# so rate limiting and logs see the visitor's address instead of the proxy.
+ENV FORWARDED_ALLOW_IPS=*
 WORKDIR /app
 COPY backend/requirements.txt backend/requirements.txt
 RUN pip install --no-cache-dir -r backend/requirements.txt
