@@ -103,4 +103,38 @@ describe('api client', () => {
       'Could not reach the server. Check that ATLAS is running.',
     )
   })
+
+  it('posts credentials and includes the session cookie for auth calls', async () => {
+    const fetchMock = mockFetch(
+      jsonResponse({
+        id: 1,
+        email: 'owner@example.com',
+        created_at: '2026-12-16T10:00:00Z',
+      }),
+    )
+
+    await api.login({ email: 'owner@example.com', password: 'a passphrase' })
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/auth/login')
+    expect(init?.method).toBe('POST')
+    expect(init?.credentials).toBe('include')
+    expect(init?.body).toBe(
+      JSON.stringify({
+        email: 'owner@example.com',
+        password: 'a passphrase',
+      }),
+    )
+  })
+
+  it('signals unauthorized responses so the app can return to sign in', async () => {
+    mockFetch(jsonResponse({ detail: 'Please sign in to continue.' }, 401))
+    const listener = vi.fn()
+    window.addEventListener('atlas:unauthorized', listener)
+
+    await api.getAccount().catch(() => undefined)
+
+    expect(listener).toHaveBeenCalledOnce()
+    window.removeEventListener('atlas:unauthorized', listener)
+  })
 })

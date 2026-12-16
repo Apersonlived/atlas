@@ -21,6 +21,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=resolved.app_version,
         debug=resolved.debug,
     )
+    application.state.settings = resolved
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[resolved.frontend_origin],

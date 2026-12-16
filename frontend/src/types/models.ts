@@ -219,3 +219,20 @@ export interface CommitmentSettingsUpdate {
   daily_capacity_minutes?: number
   momentum_enabled?: boolean
 }
+
+export interface Account {
+  id: number
+  email: string
+  created_at: string
+}
+
+export interface LoginInput {
+  email: string
+  password: string
+}
+
+export interface RegisterInput {
+  email: string
+  password: string
+  invite_code?: string
+}

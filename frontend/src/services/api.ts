@@ -1,7 +1,9 @@
 import type {
+  Account,
   CarryForwardItem,
   CommitmentSettings,
   CommitmentSettingsUpdate,
+  LoginInput,
   Momentum,
   Overview,
   Plan,
@@ -12,6 +14,7 @@ import type {
   ProjectFilters,
   ProjectGuard,
   ProjectUpdateInput,
+  RegisterInput,
   Task,
   TaskCreateInput,
   TaskFilters,
@@ -76,6 +79,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   })
 
   if (!response.ok) {
+    if (response.status === 401 && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('atlas:unauthorized'))
+    }
     throw new ApiError(response.status, await errorDetail(response))
   }
 
@@ -100,6 +106,28 @@ export function errorMessage(error: unknown): string {
 }
 
 export const api = {
+  register(payload: RegisterInput): Promise<Account> {
+    return request<Account>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  login(payload: LoginInput): Promise<Account> {
+    return request<Account>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  logout(): Promise<void> {
+    return request<void>('/auth/logout', { method: 'POST' })
+  },
+
+  getAccount(): Promise<Account> {
+    return request<Account>('/auth/me')
+  },
+
   listProjects(filters: ProjectFilters = {}): Promise<Project[]> {
     return request<Project[]>(
       `/projects${queryString({

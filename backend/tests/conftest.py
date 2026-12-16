@@ -31,6 +31,7 @@ TEST_DATABASE_URL = os.environ.get(
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ.setdefault("ENVIRONMENT", "test")
 os.environ["BOOTSTRAP_EMAIL"] = "owner@test.local"
+os.environ.setdefault("SESSION_SECRET", "test-session-secret-value")
 
 from app.api.deps import get_current_user  # noqa: E402
 from app.core.config import Settings  # noqa: E402
@@ -38,6 +39,7 @@ from app.core.loop import install_selector_policy  # noqa: E402
 from app.db.session import get_engine, get_sessionmaker  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.models import User  # noqa: E402
+from app.services.rate_limit import reset_rate_limits  # noqa: E402
 
 install_selector_policy()
 
@@ -62,6 +64,15 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
+@pytest.fixture(autouse=True)
+def _reset_rate_limits() -> Iterator[None]:
+    """Each test starts with empty in-memory rate-limit buckets."""
+
+    reset_rate_limits()
+    yield
+    reset_rate_limits()
+
+
 @pytest.fixture
 def client() -> Iterator[TestClient]:
     """Synchronous client for tests that stub the database dependency."""
@@ -70,6 +81,7 @@ def client() -> Iterator[TestClient]:
         environment="test",
         database_url=TEST_DATABASE_URL,
         frontend_origin="http://localhost:5173",
+        session_secret="test-session-secret-value",
     )
     with TestClient(create_app(settings)) as test_client:
         yield test_client
@@ -84,6 +96,7 @@ def app() -> FastAPI:
             environment="test",
             database_url=TEST_DATABASE_URL,
             frontend_origin="http://localhost:5173",
+            session_secret="test-session-secret-value",
         )
     )
 
@@ -139,7 +152,9 @@ def set_user(app: FastAPI) -> Iterator[Callable[[User], None]]:
 
 
 @pytest.fixture
-async def api_client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+async def api_client(
+    app: FastAPI, db_session: AsyncSession
+) -> AsyncIterator[AsyncClient]:
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as client:

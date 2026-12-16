@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth/useAuth'
 import {
   AtlasMarkIcon,
   CalendarIcon,
   FocusIcon,
   InboxIcon,
+  LogoutIcon,
   MoreIcon,
   ProjectsIcon,
   ReflectIcon,
   SettingsIcon,
   TasksIcon,
   TodayIcon,
+  UserIcon,
 } from './Icons'
 
 const primaryItems = [
@@ -40,8 +43,16 @@ function navClass({ isActive }: { isActive: boolean }) {
 }
 
 export function Sidebar() {
+  const { account, logout } = useAuth()
+  const navigate = useNavigate()
   const [moreOpen, setMoreOpen] = useState(false)
   const moreRef = useRef<HTMLDialogElement>(null)
+
+  async function handleLogout() {
+    setMoreOpen(false)
+    await logout()
+    navigate('/login', { replace: true })
+  }
 
   useEffect(() => {
     const dialog = moreRef.current
@@ -134,6 +145,27 @@ export function Sidebar() {
             <SettingsIcon />
             <span className="nav__label">Settings</span>
           </span>
+          <NavLink
+            to="/account"
+            className={navClass}
+            aria-label="Account"
+            title={account ? `Account — ${account.email}` : 'Account'}
+          >
+            <UserIcon />
+            <span className="nav__label">Account</span>
+          </NavLink>
+          <button
+            type="button"
+            className="nav__link sidebar__logout"
+            onClick={() => {
+              void handleLogout()
+            }}
+            aria-label="Sign out"
+            title="Sign out"
+          >
+            <LogoutIcon />
+            <span className="nav__label">Sign out</span>
+          </button>
         </div>
       </aside>
 
@@ -196,14 +228,36 @@ export function Sidebar() {
                 </li>
               )
             })}
+            <li>
+              <Link
+                to="/account"
+                className="more-sheet__item"
+                onClick={() => setMoreOpen(false)}
+              >
+                <UserIcon />
+                <span>Account</span>
+              </Link>
+            </li>
           </ul>
-          <button
-            type="button"
-            className="btn btn--ghost"
-            onClick={() => setMoreOpen(false)}
-          >
-            Close
-          </button>
+          <div className="more-sheet__actions">
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => setMoreOpen(false)}
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => {
+                void handleLogout()
+              }}
+            >
+              <LogoutIcon size={16} />
+              Sign out
+            </button>
+          </div>
         </div>
       </dialog>
     </>

@@ -107,6 +107,24 @@ export function SettingsIcon({ size }: IconProps) {
   )
 }
 
+export function UserIcon({ size }: IconProps) {
+  return (
+    <BaseIcon size={size}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+    </BaseIcon>
+  )
+}
+
+export function LogoutIcon({ size }: IconProps) {
+  return (
+    <BaseIcon size={size}>
+      <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4" />
+      <path d="M15 8l4 4-4 4M19 12H9" />
+    </BaseIcon>
+  )
+}
+
 export function PlusIcon({ size }: IconProps) {
   return (
     <BaseIcon size={size}>

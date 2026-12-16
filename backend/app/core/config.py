@@ -4,6 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -34,8 +35,30 @@ class Settings(BaseSettings):
     frontend_port: int = 5173
     frontend_origin: str = "http://localhost:5173"
 
-    # Milestone 1 uses a bootstrap account instead of a login flow.
+    # Kept for the CLI that seeds the local bootstrap account.
     bootstrap_email: str = "owner@atlas.local"
+
+    # Authentication
+    session_secret: str = Field(min_length=16)
+    session_cookie_name: str = "atlas_session"
+    session_lifetime_days: int = Field(default=14, ge=1, le=365)
+    session_cookie_secure: bool | None = None
+    registration_invite_code: str | None = None
+
+    # Login and registration limits (per process, in memory).
+    login_rate_limit: int = Field(default=10, ge=1)
+    login_ip_rate_limit: int = Field(default=30, ge=1)
+    login_rate_window_minutes: int = Field(default=15, ge=1)
+    register_rate_limit: int = Field(default=5, ge=1)
+    register_rate_window_minutes: int = Field(default=60, ge=1)
+
+    @property
+    def cookie_secure(self) -> bool:
+        """Mark cookies Secure in production unless configured explicitly."""
+
+        if self.session_cookie_secure is not None:
+            return self.session_cookie_secure
+        return self.environment == "production"
 
 
 @lru_cache

@@ -1,33 +1,45 @@
 import { Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
+import { RequireAuth } from './components/RequireAuth'
+import { AccountPage } from './pages/AccountPage'
 import { ComingSoonPage } from './pages/ComingSoonPage'
+import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { OverviewPage } from './pages/OverviewPage'
 import { PlanHistoryPage } from './pages/PlanHistoryPage'
 import { ProjectDetailPage } from './pages/ProjectDetailPage'
 import { ProjectsPage } from './pages/ProjectsPage'
+import { RegisterPage } from './pages/RegisterPage'
 import { TasksPage } from './pages/TasksPage'
 import { TodayPage } from './pages/TodayPage'
 
 function App() {
   return (
     <Routes>
-      <Route element={<AppShell />}>
-        <Route index element={<TodayPage />} />
-        <Route path="overview" element={<OverviewPage />} />
-        <Route path="plan/:date" element={<PlanHistoryPage />} />
-        <Route path="projects" element={<ProjectsPage />} />
-        <Route path="projects/:projectId" element={<ProjectDetailPage />} />
-        <Route path="tasks" element={<TasksPage />} />
-        <Route path="focus" element={<ComingSoonPage section="Focus" />} />
-        <Route path="reflect" element={<ComingSoonPage section="Reflect" />} />
-        <Route path="inbox" element={<ComingSoonPage section="Inbox" />} />
-        <Route
-          path="calendar"
-          element={<ComingSoonPage section="Calendar" />}
-        />
-        <Route path="settings" element={<ComingSoonPage section="Settings" />} />
-        <Route path="*" element={<NotFoundPage />} />
+      <Route path="login" element={<LoginPage />} />
+      <Route path="register" element={<RegisterPage />} />
+      <Route element={<RequireAuth />}>
+        <Route element={<AppShell />}>
+          <Route index element={<TodayPage />} />
+          <Route path="overview" element={<OverviewPage />} />
+          <Route path="plan/:date" element={<PlanHistoryPage />} />
+          <Route path="projects" element={<ProjectsPage />} />
+          <Route path="projects/:projectId" element={<ProjectDetailPage />} />
+          <Route path="tasks" element={<TasksPage />} />
+          <Route path="focus" element={<ComingSoonPage section="Focus" />} />
+          <Route path="reflect" element={<ComingSoonPage section="Reflect" />} />
+          <Route path="inbox" element={<ComingSoonPage section="Inbox" />} />
+          <Route
+            path="calendar"
+            element={<ComingSoonPage section="Calendar" />}
+          />
+          <Route
+            path="settings"
+            element={<ComingSoonPage section="Settings" />}
+          />
+          <Route path="account" element={<AccountPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
       </Route>
     </Routes>
   )
