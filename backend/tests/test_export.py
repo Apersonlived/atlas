@@ -36,6 +36,7 @@ async def _seed(client: AsyncClient) -> tuple[dict, dict]:
             "estimated_minutes": 40,
         },
     )
+    task_id = task.json()["id"]
     await client.post(
         "/api/ideas",
         json={"title": "Print run", "note": "Ask the local shop"},
@@ -45,12 +46,29 @@ async def _seed(client: AsyncClient) -> tuple[dict, dict]:
         json={
             "items": [
                 {
-                    "task_id": task.json()["id"],
+                    "task_id": task_id,
                     "planned_minutes": 40,
                     "is_mit": True,
                 }
             ]
         },
+    )
+    focus = await client.post(
+        "/api/focus-sessions",
+        json={"task_id": task_id, "planned_minutes": 25},
+    )
+    assert focus.status_code == 201
+    focus_id = focus.json()["id"]
+    await client.post(
+        f"/api/focus-sessions/{focus_id}/interruptions",
+        json={"category": "internal", "note": "Phone"},
+    )
+    await client.post(
+        f"/api/focus-sessions/{focus_id}/finish", json={"note": "Done"}
+    )
+    await client.put(
+        f"/api/reflections/{_day()}",
+        json={"completed_work": "Cover sketched", "blockers": "Waiting on ink"},
     )
     return project.json(), task.json()
 
@@ -71,7 +89,7 @@ async def test_json_bundle_includes_every_owned_entity(
     )
 
     bundle = response.json()
-    assert bundle["schema_version"] == "1.0"
+    assert bundle["schema_version"] == "1.1"
     assert datetime.fromisoformat(bundle["exported_at"]).tzinfo is not None
     assert bundle["account"]["email"] == user.email
 
@@ -88,6 +106,24 @@ async def test_json_bundle_includes_every_owned_entity(
     assert plan["items"][0]["task_title"] == "Sketch the cover"
     assert plan["items"][0]["is_mit"] is True
     assert plan["items"][0]["planned_minutes"] == 40
+
+    assert len(bundle["focus_sessions"]) == 1
+    focus = bundle["focus_sessions"][0]
+    assert focus["task_title"] == "Sketch the cover"
+    assert focus["status"] == "completed"
+    assert focus["planned_minutes"] == 25
+    assert focus["closing_note"] == "Done"
+    assert len(focus["interruptions"]) == 1
+    assert focus["interruptions"][0]["session_id"] == focus["id"]
+    assert focus["interruptions"][0]["category"] == "internal"
+    assert focus["interruptions"][0]["note"] == "Phone"
+
+    assert len(bundle["reflections"]) == 1
+    reflection = bundle["reflections"][0]
+    assert reflection["reflection_date"] == _day()
+    assert reflection["completed_work"] == "Cover sketched"
+    assert reflection["blockers"] == "Waiting on ink"
+    assert reflection["distractions"] is None
 
     assert "password_hash" not in response.text
     assert "session_token" not in response.text
@@ -109,6 +145,8 @@ async def test_json_bundle_is_scoped_to_the_current_account(
     assert bundle["ideas"] == []
     assert bundle["daily_plans"] == []
     assert bundle["daily_outcomes"] == []
+    assert bundle["focus_sessions"] == []
+    assert bundle["reflections"] == []
 
 
 async def test_export_does_not_create_empty_settings_rows(
@@ -206,6 +244,81 @@ async def test_csv_entities_have_stable_headers_and_scoped_rows(
         "created_at,updated_at\n"
     )
 
+    sessions = list(
+        csv.DictReader(
+            io.StringIO(
+                (
+                    await user_client.get("/api/export/csv/focus-sessions")
+                ).text
+            )
+        )
+    )
+    assert list(sessions[0].keys()) == [
+        "id",
+        "task_id",
+        "task_title",
+        "planned_minutes",
+        "status",
+        "started_at",
+        "ended_at",
+        "paused_at",
+        "paused_seconds",
+        "actual_seconds",
+        "closing_note",
+        "created_at",
+        "updated_at",
+    ]
+    assert sessions[0]["task_id"] == str(task["id"])
+    assert sessions[0]["task_title"] == "Sketch the cover"
+    assert sessions[0]["planned_minutes"] == "25"
+    assert sessions[0]["status"] == "completed"
+    assert sessions[0]["closing_note"] == "Done"
+
+    interruptions = list(
+        csv.DictReader(
+            io.StringIO(
+                (
+                    await user_client.get(
+                        "/api/export/csv/focus-interruptions"
+                    )
+                ).text
+            )
+        )
+    )
+    assert list(interruptions[0].keys()) == [
+        "id",
+        "session_id",
+        "category",
+        "note",
+        "created_at",
+        "updated_at",
+    ]
+    assert interruptions[0]["session_id"] == sessions[0]["id"]
+    assert interruptions[0]["category"] == "internal"
+    assert interruptions[0]["note"] == "Phone"
+
+    reflections = list(
+        csv.DictReader(
+            io.StringIO(
+                (await user_client.get("/api/export/csv/reflections")).text
+            )
+        )
+    )
+    assert list(reflections[0].keys()) == [
+        "id",
+        "reflection_date",
+        "completed_work",
+        "blockers",
+        "distractions",
+        "notes",
+        "created_at",
+        "updated_at",
+    ]
+    assert reflections[0]["reflection_date"] == _day()
+    assert reflections[0]["completed_work"] == "Cover sketched"
+    assert reflections[0]["blockers"] == "Waiting on ink"
+    assert reflections[0]["distractions"] == ""
+
 
 async def test_empty_csv_keeps_its_headers(user_client: AsyncClient) -> None:
     response = await user_client.get("/api/export/csv/projects")
@@ -220,7 +333,7 @@ async def test_empty_csv_keeps_its_headers(user_client: AsyncClient) -> None:
 async def test_export_rejects_unknown_csv_entities(
     user_client: AsyncClient,
 ) -> None:
-    response = await user_client.get("/api/export/csv/reflections")
+    response = await user_client.get("/api/export/csv/unknown-entity")
 
     assert response.status_code == 422
 

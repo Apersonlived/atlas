@@ -13,8 +13,11 @@ from app.models import (
     DailyOutcome,
     DailyPlan,
     DailyPlanItem,
+    FocusInterruption,
+    FocusSession,
     Idea,
     Project,
+    Reflection,
     Session as SessionRow,
     Task,
     User,
@@ -32,6 +35,9 @@ OWNED_MODELS = (
     DailyPlanItem,
     DailyOutcome,
     CommitmentSettings,
+    FocusSession,
+    FocusInterruption,
+    Reflection,
     SessionRow,
 )
 
@@ -52,13 +58,14 @@ async def _seed(client: AsyncClient, *, label: str) -> None:
         json={"title": f"{label} task", "project_id": project.json()["id"]},
     )
     assert task.status_code == 201
+    task_id = task.json()["id"]
     await client.post("/api/ideas", json={"title": f"{label} idea"})
     await client.put(
         f"/api/plans/{date.today().isoformat()}",
         json={
             "items": [
                 {
-                    "task_id": task.json()["id"],
+                    "task_id": task_id,
                     "planned_minutes": 25,
                     "is_mit": True,
                 }
@@ -67,6 +74,24 @@ async def _seed(client: AsyncClient, *, label: str) -> None:
     )
     await client.get("/api/settings/commitment")
     await client.get("/api/momentum")
+    focus = await client.post(
+        "/api/focus-sessions",
+        json={"task_id": task_id, "planned_minutes": 20},
+    )
+    assert focus.status_code == 201
+    focus_id = focus.json()["id"]
+    interruption = await client.post(
+        f"/api/focus-sessions/{focus_id}/interruptions",
+        json={"category": "external", "note": f"{label} distraction"},
+    )
+    assert interruption.status_code == 201
+    finished = await client.post(f"/api/focus-sessions/{focus_id}/finish")
+    assert finished.status_code == 200
+    reflection = await client.put(
+        f"/api/reflections/{date.today().isoformat()}",
+        json={"completed_work": f"{label} work", "blockers": f"{label} blocker"},
+    )
+    assert reflection.status_code == 200
 
 
 async def _count(session: AsyncSession, model, user_id: int) -> int:

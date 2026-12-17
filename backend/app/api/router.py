@@ -15,6 +15,7 @@ from app.api.routes import (
     overview,
     plans,
     projects,
+    reflections,
     settings,
     tasks,
 )
@@ -25,6 +26,7 @@ api_router.include_router(export.router)
 api_router.include_router(focus.router)
 api_router.include_router(ideas.router)
 api_router.include_router(projects.router)
+api_router.include_router(reflections.router)
 api_router.include_router(tasks.router)
 api_router.include_router(plans.router)
 api_router.include_router(overview.router)

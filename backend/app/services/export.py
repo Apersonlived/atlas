@@ -14,8 +14,11 @@ from app.models import (
     DailyOutcome,
     DailyPlan,
     DailyPlanItem,
+    FocusInterruption,
+    FocusSession,
     Idea,
     Project,
+    Reflection,
     Task,
     User,
 )
@@ -24,7 +27,7 @@ from app.services.settings import (
     DEFAULT_DAILY_CAPACITY_MINUTES,
 )
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"
 
 ExportEntity = Literal[
     "projects",
@@ -33,6 +36,9 @@ ExportEntity = Literal[
     "daily-plans",
     "daily-plan-items",
     "daily-outcomes",
+    "focus-sessions",
+    "focus-interruptions",
+    "reflections",
 ]
 
 CSV_HEADERS: dict[str, tuple[str, ...]] = {
@@ -94,6 +100,39 @@ CSV_HEADERS: dict[str, tuple[str, ...]] = {
         "state",
         "freezes_earned",
         "freezes_used",
+        "created_at",
+        "updated_at",
+    ),
+    "focus-sessions": (
+        "id",
+        "task_id",
+        "task_title",
+        "planned_minutes",
+        "status",
+        "started_at",
+        "ended_at",
+        "paused_at",
+        "paused_seconds",
+        "actual_seconds",
+        "closing_note",
+        "created_at",
+        "updated_at",
+    ),
+    "focus-interruptions": (
+        "id",
+        "session_id",
+        "category",
+        "note",
+        "created_at",
+        "updated_at",
+    ),
+    "reflections": (
+        "id",
+        "reflection_date",
+        "completed_work",
+        "blockers",
+        "distractions",
+        "notes",
         "created_at",
         "updated_at",
     ),
@@ -189,6 +228,50 @@ def _outcome_row(outcome: DailyOutcome) -> dict[str, Any]:
     }
 
 
+def _focus_session_row(focus: FocusSession) -> dict[str, Any]:
+    return {
+        "id": focus.id,
+        "task_id": focus.task_id,
+        "task_title": focus.task_title,
+        "planned_minutes": focus.planned_minutes,
+        "status": focus.status.value,
+        "started_at": _isoformat(focus.started_at),
+        "ended_at": _isoformat(focus.ended_at) if focus.ended_at else None,
+        "paused_at": _isoformat(focus.paused_at) if focus.paused_at else None,
+        "paused_seconds": focus.paused_seconds,
+        "actual_seconds": focus.actual_seconds,
+        "closing_note": focus.closing_note,
+        "created_at": _isoformat(focus.created_at),
+        "updated_at": _isoformat(focus.updated_at),
+    }
+
+
+def _focus_interruption_row(
+    interruption: FocusInterruption,
+) -> dict[str, Any]:
+    return {
+        "id": interruption.id,
+        "session_id": interruption.session_id,
+        "category": interruption.category.value,
+        "note": interruption.note,
+        "created_at": _isoformat(interruption.created_at),
+        "updated_at": _isoformat(interruption.updated_at),
+    }
+
+
+def _reflection_row(reflection: Reflection) -> dict[str, Any]:
+    return {
+        "id": reflection.id,
+        "reflection_date": reflection.reflection_date.isoformat(),
+        "completed_work": reflection.completed_work,
+        "blockers": reflection.blockers,
+        "distractions": reflection.distractions,
+        "notes": reflection.notes,
+        "created_at": _isoformat(reflection.created_at),
+        "updated_at": _isoformat(reflection.updated_at),
+    }
+
+
 async def _settings_row(
     session: AsyncSession, user_id: int
 ) -> dict[str, Any]:
@@ -275,10 +358,47 @@ async def build_json_bundle(
             )
         ).all()
     )
+    focus_sessions = list(
+        (
+            await session.scalars(
+                select(FocusSession)
+                .where(FocusSession.user_id == user.id)
+                .order_by(FocusSession.started_at, FocusSession.id)
+            )
+        ).all()
+    )
+    interruptions = list(
+        (
+            await session.scalars(
+                select(FocusInterruption)
+                .where(FocusInterruption.user_id == user.id)
+                .order_by(
+                    FocusInterruption.session_id,
+                    FocusInterruption.created_at,
+                    FocusInterruption.id,
+                )
+            )
+        ).all()
+    )
+    reflections = list(
+        (
+            await session.scalars(
+                select(Reflection)
+                .where(Reflection.user_id == user.id)
+                .order_by(Reflection.reflection_date, Reflection.id)
+            )
+        ).all()
+    )
 
     items_by_plan: dict[int, list[dict[str, Any]]] = {}
     for item in items:
         items_by_plan.setdefault(item.plan_id, []).append(_plan_item_row(item))
+
+    interruptions_by_session: dict[int, list[dict[str, Any]]] = {}
+    for interruption in interruptions:
+        interruptions_by_session.setdefault(
+            interruption.session_id, []
+        ).append(_focus_interruption_row(interruption))
 
     return {
         "schema_version": SCHEMA_VERSION,
@@ -297,6 +417,14 @@ async def build_json_bundle(
             for plan in plans
         ],
         "daily_outcomes": [_outcome_row(outcome) for outcome in outcomes],
+        "focus_sessions": [
+            {
+                **_focus_session_row(focus),
+                "interruptions": interruptions_by_session.get(focus.id, []),
+            }
+            for focus in focus_sessions
+        ],
+        "reflections": [_reflection_row(row) for row in reflections],
     }
 
 
@@ -341,12 +469,43 @@ async def _entity_rows(
         )
         return [_plan_item_row(item) for item in rows.all()]
 
+    if entity == "daily-outcomes":
+        rows = await session.scalars(
+            select(DailyOutcome)
+            .where(DailyOutcome.user_id == user_id)
+            .order_by(DailyOutcome.outcome_date, DailyOutcome.id)
+        )
+        return [_outcome_row(outcome) for outcome in rows.all()]
+
+    if entity == "focus-sessions":
+        rows = await session.scalars(
+            select(FocusSession)
+            .where(FocusSession.user_id == user_id)
+            .order_by(FocusSession.started_at, FocusSession.id)
+        )
+        return [_focus_session_row(focus) for focus in rows.all()]
+
+    if entity == "focus-interruptions":
+        rows = await session.scalars(
+            select(FocusInterruption)
+            .where(FocusInterruption.user_id == user_id)
+            .order_by(
+                FocusInterruption.session_id,
+                FocusInterruption.created_at,
+                FocusInterruption.id,
+            )
+        )
+        return [
+            _focus_interruption_row(interruption)
+            for interruption in rows.all()
+        ]
+
     rows = await session.scalars(
-        select(DailyOutcome)
-        .where(DailyOutcome.user_id == user_id)
-        .order_by(DailyOutcome.outcome_date, DailyOutcome.id)
+        select(Reflection)
+        .where(Reflection.user_id == user_id)
+        .order_by(Reflection.reflection_date, Reflection.id)
     )
-    return [_outcome_row(outcome) for outcome in rows.all()]
+    return [_reflection_row(row) for row in rows.all()]
 
 
 def _csv_cell(value: Any) -> str | int:
