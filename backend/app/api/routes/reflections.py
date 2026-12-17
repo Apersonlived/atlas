@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from app.api.deps import CurrentSession, CurrentUser
 from app.schemas.reflection import (
@@ -96,3 +96,21 @@ async def upsert_reflection(
             detail="Reflections cannot be written for a future date.",
         ) from exc
     return ReflectionRead.model_validate(reflection)
+
+
+@router.delete(
+    "/{reflection_date}", status_code=status.HTTP_204_NO_CONTENT
+)
+async def delete_reflection(
+    reflection_date: date,
+    session: CurrentSession,
+    current_user: CurrentUser,
+) -> Response:
+    """Delete one day's reflection so the day can be cleared."""
+
+    deleted = await reflection_service.delete_reflection(
+        session, current_user.id, reflection_date
+    )
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Reflection not found.")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

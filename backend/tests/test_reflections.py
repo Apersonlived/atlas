@@ -97,6 +97,23 @@ async def test_reflection_upsert_list_and_isolation(
     )
     assert earlier.status_code == 200
 
+    removed = await user_client.delete(
+        f"/api/reflections/{yesterday.isoformat()}"
+    )
+    assert removed.status_code == 204
+    assert (
+        await user_client.get(f"/api/reflections/{yesterday.isoformat()}")
+    ).status_code == 404
+    assert (
+        await user_client.delete(f"/api/reflections/{yesterday.isoformat()}")
+    ).status_code == 404
+    restored = await user_client.put(
+        f"/api/reflections/{yesterday.isoformat()}",
+        json={"completed_work": "Yesterday's work"},
+    )
+    assert restored.status_code == 200
+    assert restored.json()["id"] != earlier.json()["id"]
+
     listed = await user_client.get("/api/reflections")
     assert listed.status_code == 200
     assert [row["reflection_date"] for row in listed.json()] == [

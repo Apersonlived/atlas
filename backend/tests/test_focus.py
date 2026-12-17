@@ -335,3 +335,67 @@ async def test_deleting_task_keeps_session_history_with_snapshot(
     finished = await user_client.post(f"/api/focus-sessions/{session_id}/finish")
     assert finished.status_code == 200
     assert finished.json()["actual_seconds"] == 180
+
+
+async def test_overview_reports_focus_minutes_and_project_bars(
+    user_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state = {"now": datetime.now(UTC) - timedelta(minutes=40)}
+
+    def clock_now() -> datetime:
+        return state["now"]
+
+    monkeypatch.setattr(focus_service, "_now", clock_now)
+
+    first_project = (
+        await user_client.post("/api/projects", json={"title": "Zine"})
+    ).json()["id"]
+    second_project = (
+        await user_client.post("/api/projects", json={"title": "Garden"})
+    ).json()["id"]
+    first_task = (
+        await user_client.post(
+            "/api/tasks",
+            json={"title": "Ink pages", "project_id": first_project},
+        )
+    ).json()["id"]
+    second_task = (
+        await user_client.post(
+            "/api/tasks",
+            json={"title": "Prune roses", "project_id": second_project},
+        )
+    ).json()["id"]
+    standalone_task = (
+        await user_client.post("/api/tasks", json={"title": "Tidy desk"})
+    ).json()["id"]
+
+    async def run(task_id: int, seconds: int, finish: bool = True) -> None:
+        started = await user_client.post(
+            "/api/focus-sessions", json={"task_id": task_id}
+        )
+        assert started.status_code == 201
+        state["now"] = state["now"] + timedelta(seconds=seconds)
+        action = "finish" if finish else "abandon"
+        ended = await user_client.post(
+            f"/api/focus-sessions/{started.json()['id']}/{action}"
+        )
+        assert ended.status_code == 200
+
+    await run(first_task, 600)
+    state["now"] = state["now"] + timedelta(seconds=1)
+    await run(first_task, 600)
+    state["now"] = state["now"] + timedelta(seconds=1)
+    await run(second_task, 300)
+    state["now"] = state["now"] + timedelta(seconds=1)
+    await run(standalone_task, 180)
+    state["now"] = state["now"] + timedelta(seconds=1)
+    await run(second_task, 900, finish=False)
+
+    response = await user_client.get("/api/overview", params={"period_days": 7})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["stats"]["focus_minutes"] == 28
+    assert body["focus_by_project"] == [
+        {"project_id": first_project, "project_title": "Zine", "minutes": 20},
+        {"project_id": second_project, "project_title": "Garden", "minutes": 5},
+    ]

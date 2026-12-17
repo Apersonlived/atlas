@@ -5,8 +5,12 @@ from datetime import date, datetime, time, timedelta, timezone
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Task
-from app.models.enums import DailyOutcomeState, TaskStatus
+from app.models import FocusSession, Project, Task
+from app.models.enums import (
+    DailyOutcomeState,
+    FocusSessionStatus,
+    TaskStatus,
+)
 from app.schemas.plan import (
     FocusByProject,
     OverviewRead,
@@ -112,9 +116,56 @@ async def build_overview(
             )
         )
 
-    # Focus sessions arrive in M4. The shape stays stable so the UI can show a
-    # quiet zero instead of inventing a metric.
-    focus_by_project: list[FocusByProject] = []
+    # Completed focus sessions started inside the window, rounded to minutes.
+    focus_rows = (
+        await session.execute(
+            select(
+                FocusSession.actual_seconds,
+                FocusSession.task_id,
+            ).where(
+                FocusSession.user_id == user_id,
+                FocusSession.status == FocusSessionStatus.COMPLETED,
+                FocusSession.started_at >= _day_start(start_day),
+                FocusSession.started_at < _day_start(current_day + timedelta(days=1)),
+            )
+        )
+    ).all()
+    focus_minutes = round(
+        sum(actual_seconds or 0 for actual_seconds, _ in focus_rows) / 60
+    )
+
+    project_rows = (
+        await session.execute(
+            select(
+                Project.id,
+                Project.title,
+                func.sum(FocusSession.actual_seconds),
+            )
+            .join(Task, Task.id == FocusSession.task_id)
+            .join(Project, Project.id == Task.project_id)
+            .where(
+                FocusSession.user_id == user_id,
+                Task.user_id == user_id,
+                Project.user_id == user_id,
+                FocusSession.status == FocusSessionStatus.COMPLETED,
+                FocusSession.started_at >= _day_start(start_day),
+                FocusSession.started_at < _day_start(current_day + timedelta(days=1)),
+            )
+            .group_by(Project.id, Project.title)
+        )
+    ).all()
+    focus_by_project = sorted(
+        (
+            FocusByProject(
+                project_id=project_id,
+                project_title=project_title,
+                minutes=round(int(seconds or 0) / 60),
+            )
+            for project_id, project_title, seconds in project_rows
+            if round(int(seconds or 0) / 60) > 0
+        ),
+        key=lambda item: (-item.minutes, item.project_title.casefold(), item.project_id),
+    )[:5]
 
     return OverviewRead(
         period_days=period_days,
@@ -122,7 +173,7 @@ async def build_overview(
             mits_kept=mits_kept,
             mits_planned=mits_planned,
             tasks_completed=int(completed_tasks or 0),
-            focus_minutes=0,
+            focus_minutes=focus_minutes,
             plan_follow_through=follow_through,
         ),
         momentum=momentum,

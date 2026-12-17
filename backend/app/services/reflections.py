@@ -56,6 +56,19 @@ async def list_reflections(
     return list((await session.scalars(statement)).all())
 
 
+async def delete_reflection(
+    session: AsyncSession, user_id: int, reflection_date: date
+) -> bool:
+    """Delete one owned reflection for a date; return whether it existed."""
+
+    reflection = await get_reflection(session, user_id, reflection_date)
+    if reflection is None:
+        return False
+    await session.delete(reflection)
+    await session.commit()
+    return True
+
+
 async def upsert_reflection(
     session: AsyncSession,
     user_id: int,
