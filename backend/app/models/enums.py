@@ -41,6 +41,24 @@ class IdeaStatus(str, Enum):
     DISCARDED = "discarded"
 
 
+class FocusSessionStatus(str, Enum):
+    """Lifecycle of a focus session."""
+
+    ACTIVE = "active"
+    PAUSED = "paused"
+    COMPLETED = "completed"
+    ABANDONED = "abandoned"
+
+
+class FocusInterruptionCategory(str, Enum):
+    """What pulled the user away during a focus session."""
+
+    INTERNAL = "internal"
+    EXTERNAL = "external"
+    BREAK = "break"
+    OTHER = "other"
+
+
 def enum_values(enum_class: type[Enum]) -> list[str]:
     """Return member values so the database stores the SRS labels."""
 

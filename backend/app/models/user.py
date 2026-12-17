@@ -12,8 +12,11 @@ if TYPE_CHECKING:
     from app.models.commitment import CommitmentSettings
     from app.models.daily_outcome import DailyOutcome
     from app.models.daily_plan import DailyPlan
+    from app.models.focus_interruption import FocusInterruption
+    from app.models.focus_session import FocusSession
     from app.models.idea import Idea
     from app.models.project import Project
+    from app.models.reflection import Reflection
     from app.models.session import Session
     from app.models.task import Task
 
@@ -55,5 +58,14 @@ class User(Base):
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )
     ideas: Mapped[list["Idea"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    focus_sessions: Mapped[list["FocusSession"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    focus_interruptions: Mapped[list["FocusInterruption"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    reflections: Mapped[list["Reflection"]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )

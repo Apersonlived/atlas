@@ -109,7 +109,8 @@ async def db_session() -> AsyncIterator[AsyncSession]:
     async with get_sessionmaker()() as session:
         await session.execute(
             text(
-                "TRUNCATE TABLE daily_plan_items, daily_plans, "
+                "TRUNCATE TABLE focus_interruptions, focus_sessions, "
+                "reflections, daily_plan_items, daily_plans, "
                 "daily_outcomes, commitment_settings, sessions, "
                 "ideas, tasks, projects, users RESTART IDENTITY CASCADE"
             )

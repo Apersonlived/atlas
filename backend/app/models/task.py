@@ -22,6 +22,7 @@ from app.models.enums import Priority, TaskStatus, enum_values
 
 if TYPE_CHECKING:
     from app.models.daily_plan import DailyPlanItem
+    from app.models.focus_session import FocusSession
     from app.models.project import Project
     from app.models.user import User
 
@@ -102,5 +103,8 @@ class Task(Base):
         passive_deletes=True,
     )
     plan_items: Mapped[list["DailyPlanItem"]] = relationship(
+        back_populates="task", passive_deletes=True
+    )
+    focus_sessions: Mapped[list["FocusSession"]] = relationship(
         back_populates="task", passive_deletes=True
     )
