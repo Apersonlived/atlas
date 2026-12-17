@@ -27,7 +27,7 @@ const primaryItems = [
 
 const secondaryItems = [
   { to: '/inbox', label: 'Inbox', icon: InboxIcon, enabled: true },
-  { to: '/calendar', label: 'Calendar', icon: CalendarIcon, enabled: false },
+  { to: '/calendar', label: 'Calendar', icon: CalendarIcon, enabled: true },
 ]
 
 interface MoreItem {
@@ -40,8 +40,8 @@ interface MoreItem {
 const moreItems: MoreItem[] = [
   { to: '/reflect', label: 'Reflect', icon: ReflectIcon, enabled: true },
   { to: '/inbox', label: 'Inbox', icon: InboxIcon, enabled: true },
-  { label: 'Calendar', icon: CalendarIcon, enabled: false },
-  { label: 'Settings', icon: SettingsIcon, enabled: false },
+  { to: '/calendar', label: 'Calendar', icon: CalendarIcon, enabled: true },
+  { to: '/settings', label: 'Settings', icon: SettingsIcon, enabled: true },
 ]
 
 const COMING_SOON = 'Coming in a later milestone'
@@ -155,16 +155,15 @@ export function Sidebar() {
         </nav>
 
         <div className="sidebar__footer">
-          <span
-            className="nav__link nav__link--disabled"
-            role="link"
-            aria-disabled="true"
-            aria-label={`Settings — ${COMING_SOON}`}
-            title={`Settings — ${COMING_SOON}`}
+          <NavLink
+            to="/settings"
+            className={navClass}
+            aria-label="Settings"
+            title="Settings"
           >
             <SettingsIcon />
             <span className="nav__label">Settings</span>
-          </span>
+          </NavLink>
           <NavLink
             to="/account"
             className={navClass}

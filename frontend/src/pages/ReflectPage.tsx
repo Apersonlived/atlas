@@ -581,8 +581,18 @@ function WeeklySummaryBody({ weekStart }: { weekStart: string }) {
 
 function WeeklyReviewPanel() {
   const today = localDateString()
-  const thisWeek = startOfWeek(today)
-  const [weekStart, setWeekStart] = useState(thisWeek)
+  const loadPreferences = useCallback(async () => {
+    try {
+      return await api.getCommitmentSettings()
+    } catch {
+      return null
+    }
+  }, [])
+  const preferences = useApiData(loadPreferences)
+  const weekStartDay = preferences.data?.week_start ?? 0
+  const thisWeek = startOfWeek(today, weekStartDay)
+  const [weekStart, setWeekStart] = useState<string | null>(null)
+  const activeWeek = weekStart ?? thisWeek
 
   return (
     <section className="weekly" aria-label="Weekly review">
@@ -590,29 +600,29 @@ function WeeklyReviewPanel() {
         <button
           type="button"
           className="btn btn--ghost btn--small"
-          onClick={() => setWeekStart(addDays(weekStart, -7))}
+          onClick={() => setWeekStart(addDays(activeWeek, -7))}
         >
           Previous week
         </button>
         <div className="weekly__range">
           <span className="weekly__label">
-            {weekStart === thisWeek ? 'This week' : 'Week of'}
+            {activeWeek === thisWeek ? 'This week' : 'Week of'}
           </span>
           <span className="weekly__dates">
-            {formatShortDate(weekStart)} – {formatShortDate(addDays(weekStart, 6))}
+            {formatShortDate(activeWeek)} — {formatShortDate(addDays(activeWeek, 6))}
           </span>
         </div>
         <button
           type="button"
           className="btn btn--ghost btn--small"
-          onClick={() => setWeekStart(addDays(weekStart, 7))}
-          disabled={weekStart >= thisWeek}
+          onClick={() => setWeekStart(addDays(activeWeek, 7))}
+          disabled={activeWeek >= thisWeek}
         >
           Next week
         </button>
       </div>
 
-      <WeeklySummaryBody key={weekStart} weekStart={weekStart} />
+      <WeeklySummaryBody key={activeWeek} weekStart={activeWeek} />
     </section>
   )
 }

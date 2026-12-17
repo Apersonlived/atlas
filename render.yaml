@@ -20,3 +20,9 @@ services:
         sync: false
       - key: BOOTSTRAP_EMAIL
         sync: false
+      - key: CALENDAR_FEED_SECRET
+        generateValue: true
+      - key: NOTIFICATION_DISPATCH_SECRET
+        generateValue: true
+      - key: NTFY_SERVER
+        value: https://ntfy.sh

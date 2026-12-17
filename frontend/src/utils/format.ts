@@ -120,9 +120,29 @@ export function formatTimer(totalSeconds: number): string {
   return `${minutesPart}:${secondsPart}`
 }
 
-export function startOfWeek(value = localDateString()): string {
+export function formatReminder(value: string | null): string {
+  if (!value) {
+    return ''
+  }
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return ''
+  }
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date)
+}
+
+export function startOfWeek(
+  value = localDateString(),
+  weekStart = 0,
+): string {
   const date = parseDateOnly(value)
-  const offset = (date.getDay() + 6) % 7
+  const pythonWeekday = (date.getDay() + 6) % 7
+  const offset = (pythonWeekday - weekStart + 7) % 7
   date.setDate(date.getDate() - offset)
   return localDateString(date)
 }

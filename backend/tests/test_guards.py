@@ -13,6 +13,8 @@ async def test_settings_defaults_and_update(user_client: AsyncClient) -> None:
         "active_project_limit": 3,
         "daily_capacity_minutes": 180,
         "momentum_enabled": False,
+        "timezone": "UTC",
+        "week_start": 0,
     }
 
     updated = await user_client.patch(

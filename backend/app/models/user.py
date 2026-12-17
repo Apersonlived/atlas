@@ -9,12 +9,14 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.calendar import CalendarEvent, CalendarFeed
     from app.models.commitment import CommitmentSettings
     from app.models.daily_outcome import DailyOutcome
     from app.models.daily_plan import DailyPlan
     from app.models.focus_interruption import FocusInterruption
     from app.models.focus_session import FocusSession
     from app.models.idea import Idea
+    from app.models.notification import NotificationLog, NotificationSettings
     from app.models.project import Project
     from app.models.reflection import Reflection
     from app.models.session import Session
@@ -67,5 +69,17 @@ class User(Base):
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )
     reflections: Mapped[list["Reflection"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    calendar_feed: Mapped["CalendarFeed | None"] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    calendar_events: Mapped[list["CalendarEvent"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    notification_settings: Mapped["NotificationSettings | None"] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    notification_logs: Mapped[list["NotificationLog"]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +28,7 @@ from app.schemas.reflection import (
     WeeklySummaryRead,
     WeeklyTaskSummary,
 )
+from app.services import settings as settings_service
 
 CATEGORY_ORDER = list(FocusInterruptionCategory)
 RECURRING_LIMIT = 5
@@ -36,12 +38,8 @@ class FutureWeekError(Exception):
     """Raised when the requested week starts after today."""
 
 
-def _today() -> date:
-    return date.today()
-
-
-def _day_start(day: date) -> datetime:
-    return datetime.combine(day, time.min, tzinfo=UTC)
+def _day_start(day: date, timezone: ZoneInfo) -> datetime:
+    return datetime.combine(day, time.min, tzinfo=timezone).astimezone(UTC)
 
 
 def _to_minutes(seconds: int) -> int:
@@ -202,17 +200,22 @@ async def build_weekly_summary(
     week_start: date | None = None,
     today: date | None = None,
 ) -> WeeklySummaryRead:
-    """Aggregate one account's week up to a Sunday-to-Saturday range."""
+    """Aggregate one account's week using its timezone and week start."""
 
-    current_day = today or _today()
+    timezone_name, preferred_week_start = await settings_service.get_preferences(
+        session, user_id
+    )
+    timezone = settings_service.resolve_timezone(timezone_name)
+    current_day = today or settings_service.account_today(timezone_name)
     if week_start is None:
-        week_start = current_day - timedelta(days=current_day.weekday())
+        offset = (current_day.weekday() - preferred_week_start) % 7
+        week_start = current_day - timedelta(days=offset)
     elif week_start > current_day:
         raise FutureWeekError
 
     week_end = week_start + timedelta(days=6)
-    start_dt = _day_start(week_start)
-    end_dt = _day_start(week_end + timedelta(days=1))
+    start_dt = _day_start(week_start, timezone)
+    end_dt = _day_start(week_end + timedelta(days=1), timezone)
 
     sessions = list(
         (

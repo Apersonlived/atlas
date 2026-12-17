@@ -4,6 +4,7 @@ from datetime import date, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -37,10 +38,15 @@ class Task(Base):
             "estimated_minutes IS NULL OR estimated_minutes > 0",
             name="estimated_minutes_positive",
         ),
+        CheckConstraint(
+            "NOT reminder_enabled OR reminder_at IS NOT NULL",
+            name="reminder_consistent",
+        ),
         Index("ix_tasks_user_id_status", "user_id", "status"),
         Index("ix_tasks_user_id_due_date", "user_id", "due_date"),
         Index("ix_tasks_user_id_project_id", "user_id", "project_id"),
         Index("ix_tasks_user_id_parent_task_id", "user_id", "parent_task_id"),
+        Index("ix_tasks_user_id_reminder_at", "user_id", "reminder_at"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -80,6 +86,12 @@ class Task(Base):
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
     estimated_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    reminder_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    reminder_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(

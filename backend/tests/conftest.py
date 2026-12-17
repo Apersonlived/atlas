@@ -73,17 +73,33 @@ def _reset_rate_limits() -> Iterator[None]:
     reset_rate_limits()
 
 
-@pytest.fixture
-def client() -> Iterator[TestClient]:
-    """Synchronous client for tests that stub the database dependency."""
+TEST_CALENDAR_SECRET = "test-calendar-feed-secret-value"
+TEST_DISPATCH_SECRET = "test-notification-dispatch-secret"
 
-    settings = Settings(
+
+def _test_settings() -> Settings:
+    return Settings(
         environment="test",
         database_url=TEST_DATABASE_URL,
         frontend_origin="http://localhost:5173",
         session_secret="test-session-secret-value",
+        calendar_feed_secret=TEST_CALENDAR_SECRET,
+        notification_dispatch_secret=TEST_DISPATCH_SECRET,
+        public_base_url="https://atlas.test",
+        notification_scheduler_enabled=False,
+        ntfy_server="https://ntfy.test",
+        ntfy_topic=None,
+        telegram_bot_token=None,
+        telegram_chat_id=None,
+        notification_send_timeout_seconds=1,
     )
-    with TestClient(create_app(settings)) as test_client:
+
+
+@pytest.fixture
+def client() -> Iterator[TestClient]:
+    """Synchronous client for tests that stub the database dependency."""
+
+    with TestClient(create_app(_test_settings())) as test_client:
         yield test_client
 
 
@@ -91,14 +107,7 @@ def client() -> Iterator[TestClient]:
 def app() -> FastAPI:
     """Application instance bound to the test database."""
 
-    return create_app(
-        Settings(
-            environment="test",
-            database_url=TEST_DATABASE_URL,
-            frontend_origin="http://localhost:5173",
-            session_secret="test-session-secret-value",
-        )
-    )
+    return create_app(_test_settings())
 
 
 @pytest.fixture
@@ -109,8 +118,9 @@ async def db_session() -> AsyncIterator[AsyncSession]:
     async with get_sessionmaker()() as session:
         await session.execute(
             text(
-                "TRUNCATE TABLE focus_interruptions, focus_sessions, "
-                "reflections, daily_plan_items, daily_plans, "
+                "TRUNCATE TABLE notification_logs, notification_settings, "
+                "calendar_events, calendar_feeds, focus_interruptions, "
+                "focus_sessions, reflections, daily_plan_items, daily_plans, "
                 "daily_outcomes, commitment_settings, sessions, "
                 "ideas, tasks, projects, users RESTART IDENTITY CASCADE"
             )

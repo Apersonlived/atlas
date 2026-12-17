@@ -78,6 +78,8 @@ export interface Task {
   subtask_count: number
   completed_subtask_count: number
   completed_at: string | null
+  reminder_enabled: boolean
+  reminder_at: string | null
   created_at: string
   updated_at: string
 }
@@ -91,6 +93,8 @@ export interface TaskCreateInput {
   estimated_minutes?: number | null
   project_id?: number | null
   parent_task_id?: number | null
+  reminder_enabled?: boolean
+  reminder_at?: string | null
 }
 
 export interface TaskUpdateInput {
@@ -102,6 +106,8 @@ export interface TaskUpdateInput {
   estimated_minutes?: number | null
   project_id?: number | null
   parent_task_id?: number | null
+  reminder_enabled?: boolean
+  reminder_at?: string | null
 }
 
 export interface ProjectFilters {
@@ -212,12 +218,16 @@ export interface CommitmentSettings {
   active_project_limit: number
   daily_capacity_minutes: number
   momentum_enabled: boolean
+  timezone: string
+  week_start: number
 }
 
 export interface CommitmentSettingsUpdate {
   active_project_limit?: number
   daily_capacity_minutes?: number
   momentum_enabled?: boolean
+  timezone?: string
+  week_start?: number
 }
 
 export type IdeaStatus = 'parked' | 'promoted' | 'discarded'
@@ -257,6 +267,85 @@ export type ExportEntity =
   | 'focus-sessions'
   | 'focus-interruptions'
   | 'reflections'
+  | 'notification-logs'
+
+export type NotificationChannel = 'ntfy' | 'telegram'
+
+export type NotificationEventType =
+  | 'missing_plan'
+  | 'mit_not_started'
+  | 'due_today'
+  | 'close_out'
+  | 'task_reminder'
+  | 'test'
+
+export type NotificationStatus = 'sent' | 'skipped' | 'failed'
+
+export interface NotificationSettings {
+  enabled: boolean
+  channel: NotificationChannel
+  destination: string | null
+  quiet_hours_enabled: boolean
+  quiet_start: string
+  quiet_end: string
+  daily_cap: number
+  missing_plan_time: string
+  mit_not_started_time: string
+  due_today_time: string
+  close_out_time: string
+}
+
+export interface NotificationSettingsUpdate {
+  enabled?: boolean
+  channel?: NotificationChannel
+  destination?: string | null
+  quiet_hours_enabled?: boolean
+  quiet_start?: string
+  quiet_end?: string
+  daily_cap?: number
+  missing_plan_time?: string
+  mit_not_started_time?: string
+  due_today_time?: string
+  close_out_time?: string
+}
+
+export interface NotificationLogEntry {
+  id: number
+  event_type: NotificationEventType
+  event_key: string
+  event_date: string
+  status: NotificationStatus
+  detail: string | null
+  created_at: string
+}
+
+export interface NotificationTestResult {
+  status: NotificationStatus
+  detail: string
+}
+
+export interface CalendarFeedStatus {
+  active: boolean
+  url: string | null
+  token_created_at: string | null
+}
+
+export interface CalendarUpcomingEvent {
+  kind: 'due' | 'plan'
+  title: string
+  lines: string[]
+}
+
+export interface CalendarUpcomingDay {
+  date: string
+  events: CalendarUpcomingEvent[]
+}
+
+export interface CalendarUpcoming {
+  from_date: string
+  to_date: string
+  days: CalendarUpcomingDay[]
+}
 
 export type FocusSessionStatus = 'active' | 'paused' | 'completed' | 'abandoned'
 

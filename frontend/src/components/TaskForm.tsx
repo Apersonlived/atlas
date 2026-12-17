@@ -14,6 +14,20 @@ interface TaskFormProps {
   onCancel: () => void
 }
 
+function toLocalDateTimeInput(value: string | null | undefined): string {
+  if (!value) {
+    return ''
+  }
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return ''
+  }
+  const pad = (part: number) => String(part).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate(),
+  )}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 export function TaskForm({
   task,
   projects,
@@ -31,6 +45,8 @@ export function TaskForm({
   const priorityId = useId()
   const dueDateId = useId()
   const estimateId = useId()
+  const reminderEnabledId = useId()
+  const reminderAtId = useId()
   const titleRef = useRef<HTMLInputElement>(null)
 
   const [title, setTitle] = useState(task?.title ?? '')
@@ -59,8 +75,15 @@ export function TaskForm({
       ? ''
       : String(task.estimated_minutes),
   )
+  const [reminderEnabled, setReminderEnabled] = useState(
+    task?.reminder_enabled ?? false,
+  )
+  const [reminderAt, setReminderAt] = useState(
+    toLocalDateTimeInput(task?.reminder_at),
+  )
   const [titleError, setTitleError] = useState<string | null>(null)
   const [estimateError, setEstimateError] = useState<string | null>(null)
+  const [reminderError, setReminderError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
@@ -116,8 +139,23 @@ export function TaskForm({
       }
     }
 
+    let reminderAtValue: string | null = null
+    if (reminderEnabled) {
+      if (reminderAt.trim() === '') {
+        setReminderError('Set a reminder time or turn the reminder off.')
+        return
+      }
+      const parsedReminder = new Date(reminderAt)
+      if (Number.isNaN(parsedReminder.getTime())) {
+        setReminderError('Enter a valid reminder time.')
+        return
+      }
+      reminderAtValue = parsedReminder.toISOString()
+    }
+
     setTitleError(null)
     setEstimateError(null)
+    setReminderError(null)
     setFormError(null)
     setPending(true)
 
@@ -136,6 +174,8 @@ export function TaskForm({
       parent_task_id: parentTask ? parentTask.id : null,
       due_date: dueDate === '' ? null : dueDate,
       estimated_minutes: estimateValue,
+      reminder_enabled: reminderEnabled,
+      reminder_at: reminderAtValue,
     }
 
     try {
@@ -289,6 +329,49 @@ export function TaskForm({
             </p>
           ) : null}
         </div>
+      </div>
+
+      <div className="field">
+        <label className="check-field" htmlFor={reminderEnabledId}>
+          <input
+            id={reminderEnabledId}
+            type="checkbox"
+            checked={reminderEnabled}
+            onChange={(event) => {
+              setReminderEnabled(event.target.checked)
+              setReminderError(null)
+            }}
+          />
+          <span>Remind me about this task</span>
+        </label>
+        {reminderEnabled ? (
+          <div className="field">
+            <label htmlFor={reminderAtId}>Reminder time</label>
+            <input
+              id={reminderAtId}
+              type="datetime-local"
+              value={reminderAt}
+              onChange={(event) => setReminderAt(event.target.value)}
+              aria-invalid={reminderError !== null}
+              aria-describedby={
+                reminderError ? `${reminderAtId}-error` : undefined
+              }
+            />
+            {reminderError ? (
+              <p
+                className="field__error"
+                id={`${reminderAtId}-error`}
+                role="alert"
+              >
+                {reminderError}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        <p className="field__hint">
+          Reminders are opt-in, send a generic message without the task title,
+          and are delivered through the channel in Settings.
+        </p>
       </div>
 
       {formError ? (

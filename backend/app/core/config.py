@@ -56,6 +56,26 @@ class Settings(BaseSettings):
     register_rate_limit: int = Field(default=5, ge=1)
     register_rate_window_minutes: int = Field(default=60, ge=1)
 
+    # Calendar and notifications (Milestone 5). Never log these values.
+    calendar_feed_secret: str | None = Field(default=None, min_length=16)
+    public_base_url: str | None = None
+    render_external_url: str | None = None
+
+    notification_dispatch_secret: str | None = Field(
+        default=None, min_length=16
+    )
+    ntfy_server: str = "https://ntfy.sh"
+    ntfy_topic: str | None = None
+    telegram_bot_token: str | None = None
+    telegram_chat_id: str | None = None
+    notification_send_timeout_seconds: float = Field(
+        default=10, gt=0, le=60
+    )
+    notification_scheduler_enabled: bool = True
+    notification_scheduler_interval_seconds: int = Field(
+        default=60, ge=5, le=3600
+    )
+
     @property
     def cookie_secure(self) -> bool:
         """Mark cookies Secure in production unless configured explicitly."""
@@ -63,6 +83,15 @@ class Settings(BaseSettings):
         if self.session_cookie_secure is not None:
             return self.session_cookie_secure
         return self.environment == "production"
+
+    @property
+    def resolved_public_base_url(self) -> str:
+        """Return the public origin used when building subscription URLs."""
+
+        configured = self.public_base_url or self.render_external_url
+        if configured:
+            return configured.rstrip("/")
+        return ""
 
 
 @lru_cache

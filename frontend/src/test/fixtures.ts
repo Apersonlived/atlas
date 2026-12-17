@@ -40,6 +40,8 @@ export function makeTask(overrides: Partial<Task> = {}): Task {
     subtask_count: 0,
     completed_subtask_count: 0,
     completed_at: null,
+    reminder_enabled: false,
+    reminder_at: null,
     created_at: '2026-12-01T09:00:00Z',
     updated_at: '2026-12-01T09:00:00Z',
     ...overrides,

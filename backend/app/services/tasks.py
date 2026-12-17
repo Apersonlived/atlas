@@ -23,6 +23,10 @@ class InvalidSubtaskError(Exception):
     """Raised when a subtask would break the one-level rule."""
 
 
+class InvalidReminderError(Exception):
+    """Raised when a reminder is enabled without a delivery time."""
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -120,6 +124,8 @@ async def create_task(
     """Create a task, optionally inside a project or under a parent task."""
 
     data = payload.model_dump()
+    if not data.get("reminder_enabled"):
+        data["reminder_at"] = None
     parent_id = data.get("parent_task_id")
 
     if parent_id is not None:
@@ -147,6 +153,21 @@ async def update_task(
     """Apply the supplied fields, maintaining completion and subtask rules."""
 
     data = payload.model_dump(exclude_unset=True)
+
+    if "reminder_enabled" in data or "reminder_at" in data:
+        enabled = data.get("reminder_enabled", task.reminder_enabled)
+        if "reminder_at" in data:
+            reminder_at = data["reminder_at"]
+        else:
+            reminder_at = task.reminder_at
+        if not enabled:
+            reminder_at = None
+        elif reminder_at is None:
+            raise InvalidReminderError(
+                "Set a reminder time or turn the reminder off."
+            )
+        data["reminder_enabled"] = enabled
+        data["reminder_at"] = reminder_at
 
     parent_supplied = "parent_task_id" in data
     new_parent_id = data.get("parent_task_id")

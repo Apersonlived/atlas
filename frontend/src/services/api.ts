@@ -1,5 +1,7 @@
 import type {
   Account,
+  CalendarFeedStatus,
+  CalendarUpcoming,
   CarryForwardItem,
   CommitmentSettings,
   CommitmentSettingsUpdate,
@@ -15,6 +17,10 @@ import type {
   IdeaStatus,
   LoginInput,
   Momentum,
+  NotificationLogEntry,
+  NotificationSettings,
+  NotificationSettingsUpdate,
+  NotificationTestResult,
   Overview,
   Plan,
   PlanSummary,
@@ -480,5 +486,73 @@ export const api = {
     return request<WeeklySummary>(
       `/reflections/weekly${queryString({ week_start: weekStart })}`,
     )
+  },
+
+  getCalendarUpcoming(
+    filters: {
+      days?: number
+      include_due?: boolean
+      include_planned?: boolean
+    } = {},
+  ): Promise<CalendarUpcoming> {
+    return request<CalendarUpcoming>(
+      `/calendar/upcoming${queryString({
+        days: filters.days,
+        include_due: filters.include_due,
+        include_planned: filters.include_planned,
+      })}`,
+    )
+  },
+
+  calendarExportUrl(
+    filters: { include_due?: boolean; include_planned?: boolean } = {},
+  ): string {
+    return `${API_URL}/calendar/export.ics${queryString({
+      include_due: filters.include_due,
+      include_planned: filters.include_planned,
+    })}`
+  },
+
+  getCalendarFeed(): Promise<CalendarFeedStatus> {
+    return request<CalendarFeedStatus>('/calendar/feed')
+  },
+
+  createCalendarFeed(): Promise<CalendarFeedStatus> {
+    return request<CalendarFeedStatus>('/calendar/feed', { method: 'POST' })
+  },
+
+  rotateCalendarFeed(): Promise<CalendarFeedStatus> {
+    return request<CalendarFeedStatus>('/calendar/feed/rotate', {
+      method: 'POST',
+    })
+  },
+
+  revokeCalendarFeed(): Promise<void> {
+    return request<void>('/calendar/feed', { method: 'DELETE' })
+  },
+
+  getNotificationSettings(): Promise<NotificationSettings> {
+    return request<NotificationSettings>('/settings/notifications')
+  },
+
+  updateNotificationSettings(
+    payload: NotificationSettingsUpdate,
+  ): Promise<NotificationSettings> {
+    return request<NotificationSettings>('/settings/notifications', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  listNotificationLog(limit?: number): Promise<NotificationLogEntry[]> {
+    return request<NotificationLogEntry[]>(
+      `/notifications/log${queryString({ limit })}`,
+    )
+  },
+
+  sendTestNotification(): Promise<NotificationTestResult> {
+    return request<NotificationTestResult>('/notifications/test', {
+      method: 'POST',
+    })
   },
 }

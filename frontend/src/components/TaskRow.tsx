@@ -1,5 +1,10 @@
 import type { Task } from '../types/models'
-import { daysFromToday, formatDue, formatMinutes } from '../utils/format'
+import {
+  daysFromToday,
+  formatDue,
+  formatMinutes,
+  formatReminder,
+} from '../utils/format'
 import { CheckIcon } from './Icons'
 import { PriorityLabel } from './PriorityLabel'
 import { RowMenu } from './RowMenu'
@@ -27,6 +32,8 @@ export function TaskRow({
     !completed && task.due_date !== null && daysFromToday(task.due_date) < 0
   const due = formatDue(task.due_date)
   const estimate = formatMinutes(task.effective_estimated_minutes)
+  const reminder =
+    task.reminder_enabled ? formatReminder(task.reminder_at) : ''
 
   const menuItems: MenuItem[] = []
   if (onAddSubtask && task.parent_task_id === null) {
@@ -88,6 +95,9 @@ export function TaskRow({
             </span>
           ) : null}
           {estimate ? <span>{estimate}</span> : null}
+          {reminder ? (
+            <span className="task-row__reminder">Reminder {reminder}</span>
+          ) : null}
           {task.subtask_count > 0 ? (
             <span className="task-row__subtasks">
               {task.completed_subtask_count}/{task.subtask_count} subtasks

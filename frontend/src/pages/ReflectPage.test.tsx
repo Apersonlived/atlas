@@ -235,4 +235,54 @@ describe('ReflectPage weekly review', () => {
       expect(weekly).toHaveBeenLastCalledWith(previousWeek)
     })
   })
+
+  it('uses the account week start preference in navigation', async () => {
+    const user = userEvent.setup()
+    const today = localDateString()
+    const sundayWeekStart = startOfWeek(today, 6)
+    vi.spyOn(api, 'getCommitmentSettings').mockResolvedValue({
+      active_project_limit: 3,
+      daily_capacity_minutes: 180,
+      momentum_enabled: false,
+      timezone: 'UTC',
+      week_start: 6,
+    })
+    const weekly = vi.spyOn(api, 'getWeeklySummary').mockResolvedValue({
+      week_start: sundayWeekStart,
+      week_end: addDays(sundayWeekStart, 6),
+      focus: {
+        completed_sessions: 0,
+        abandoned_sessions: 0,
+        planned_minutes: 0,
+        actual_minutes: 0,
+        interruptions_total: 0,
+        interruptions_by_category: {
+          internal: 0,
+          external: 0,
+          break: 0,
+          other: 0,
+        },
+      },
+      tasks: {
+        tasks_completed: 0,
+        days_planned: 0,
+        rest_days: 0,
+        planned_items: 0,
+        unfinished_items: 0,
+        mits_planned: 0,
+        mits_kept: 0,
+      },
+      reflections_count: 0,
+      recurring_obstacles: { blockers: [], distractions: [] },
+      task_time: [],
+      insights: ['No focus sessions were completed this week.'],
+    })
+
+    renderReflect()
+    await user.click(screen.getByRole('button', { name: 'Weekly review' }))
+
+    await waitFor(() => {
+      expect(weekly).toHaveBeenLastCalledWith(sundayWeekStart)
+    })
+  })
 })

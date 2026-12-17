@@ -135,6 +135,11 @@ async def test_protected_routes_require_a_session(api_client: AsyncClient) -> No
         "/api/momentum",
         "/api/overview",
         "/api/settings/commitment",
+        "/api/settings/notifications",
+        "/api/notifications/log",
+        "/api/calendar/upcoming",
+        "/api/calendar/export.ics",
+        "/api/calendar/feed",
     ):
         response = await api_client.get(path)
         assert response.status_code == 401, path

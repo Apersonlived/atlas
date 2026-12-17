@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
+    CalendarFeed,
     CommitmentSettings,
     DailyOutcome,
     DailyPlan,
@@ -17,6 +18,8 @@ from app.models import (
     FocusInterruption,
     FocusSession,
     Idea,
+    NotificationLog,
+    NotificationSettings,
     Project,
     Reflection,
     Task,
@@ -25,9 +28,11 @@ from app.models import (
 from app.services.settings import (
     DEFAULT_ACTIVE_PROJECT_LIMIT,
     DEFAULT_DAILY_CAPACITY_MINUTES,
+    DEFAULT_TIMEZONE,
+    DEFAULT_WEEK_START,
 )
 
-SCHEMA_VERSION = "1.1"
+SCHEMA_VERSION = "1.2"
 
 ExportEntity = Literal[
     "projects",
@@ -39,6 +44,7 @@ ExportEntity = Literal[
     "focus-sessions",
     "focus-interruptions",
     "reflections",
+    "notification-logs",
 ]
 
 CSV_HEADERS: dict[str, tuple[str, ...]] = {
@@ -64,6 +70,8 @@ CSV_HEADERS: dict[str, tuple[str, ...]] = {
         "due_date",
         "estimated_minutes",
         "completed_at",
+        "reminder_enabled",
+        "reminder_at",
         "created_at",
         "updated_at",
     ),
@@ -136,6 +144,16 @@ CSV_HEADERS: dict[str, tuple[str, ...]] = {
         "created_at",
         "updated_at",
     ),
+    "notification-logs": (
+        "id",
+        "event_type",
+        "event_key",
+        "event_date",
+        "status",
+        "detail",
+        "created_at",
+        "updated_at",
+    ),
 }
 
 
@@ -174,6 +192,10 @@ def _task_row(task: Task) -> dict[str, Any]:
         "estimated_minutes": task.estimated_minutes,
         "completed_at": _isoformat(task.completed_at)
         if task.completed_at
+        else None,
+        "reminder_enabled": task.reminder_enabled,
+        "reminder_at": _isoformat(task.reminder_at)
+        if task.reminder_at
         else None,
         "created_at": _isoformat(task.created_at),
         "updated_at": _isoformat(task.updated_at),
@@ -272,6 +294,23 @@ def _reflection_row(reflection: Reflection) -> dict[str, Any]:
     }
 
 
+def _notification_log_row(log: NotificationLog) -> dict[str, Any]:
+    return {
+        "id": log.id,
+        "event_type": log.event_type.value,
+        "event_key": log.event_key,
+        "event_date": log.event_date.isoformat(),
+        "status": log.status.value,
+        "detail": log.detail,
+        "created_at": _isoformat(log.created_at),
+        "updated_at": _isoformat(log.updated_at),
+    }
+
+
+def _clock(value: Any) -> str:
+    return value.strftime("%H:%M:%S")
+
+
 async def _settings_row(
     session: AsyncSession, user_id: int
 ) -> dict[str, Any]:
@@ -283,6 +322,8 @@ async def _settings_row(
             "active_project_limit": DEFAULT_ACTIVE_PROJECT_LIMIT,
             "daily_capacity_minutes": DEFAULT_DAILY_CAPACITY_MINUTES,
             "momentum_enabled": False,
+            "timezone": DEFAULT_TIMEZONE,
+            "week_start": DEFAULT_WEEK_START,
             "created_at": None,
             "updated_at": None,
         }
@@ -290,8 +331,68 @@ async def _settings_row(
         "active_project_limit": settings.active_project_limit,
         "daily_capacity_minutes": settings.daily_capacity_minutes,
         "momentum_enabled": settings.momentum_enabled,
+        "timezone": settings.timezone,
+        "week_start": settings.week_start,
         "created_at": _isoformat(settings.created_at),
         "updated_at": _isoformat(settings.updated_at),
+    }
+
+
+async def _notification_settings_row(
+    session: AsyncSession, user_id: int
+) -> dict[str, Any]:
+    row = await session.scalar(
+        select(NotificationSettings).where(
+            NotificationSettings.user_id == user_id
+        )
+    )
+    if row is None:
+        return {
+            "enabled": False,
+            "channel": "ntfy",
+            "destination": None,
+            "quiet_hours_enabled": True,
+            "quiet_start": "22:00:00",
+            "quiet_end": "07:00:00",
+            "daily_cap": 5,
+            "missing_plan_time": "09:00:00",
+            "mit_not_started_time": "11:00:00",
+            "due_today_time": "09:00:00",
+            "close_out_time": "19:00:00",
+            "created_at": None,
+            "updated_at": None,
+        }
+    return {
+        "enabled": row.enabled,
+        "channel": row.channel.value,
+        "destination": row.destination,
+        "quiet_hours_enabled": row.quiet_hours_enabled,
+        "quiet_start": _clock(row.quiet_start),
+        "quiet_end": _clock(row.quiet_end),
+        "daily_cap": row.daily_cap,
+        "missing_plan_time": _clock(row.missing_plan_time),
+        "mit_not_started_time": _clock(row.mit_not_started_time),
+        "due_today_time": _clock(row.due_today_time),
+        "close_out_time": _clock(row.close_out_time),
+        "created_at": _isoformat(row.created_at),
+        "updated_at": _isoformat(row.updated_at),
+    }
+
+
+async def _calendar_feed_row(
+    session: AsyncSession, user_id: int
+) -> dict[str, Any]:
+    row = await session.scalar(
+        select(CalendarFeed).where(CalendarFeed.user_id == user_id)
+    )
+    active = bool(row is not None and row.token_nonce)
+    return {
+        "active": active,
+        "token_created_at": (
+            _isoformat(row.token_created_at)
+            if active and row and row.token_created_at
+            else None
+        ),
     }
 
 
@@ -389,6 +490,15 @@ async def build_json_bundle(
             )
         ).all()
     )
+    notification_logs = list(
+        (
+            await session.scalars(
+                select(NotificationLog)
+                .where(NotificationLog.user_id == user.id)
+                .order_by(NotificationLog.created_at, NotificationLog.id)
+            )
+        ).all()
+    )
 
     items_by_plan: dict[int, list[dict[str, Any]]] = {}
     for item in items:
@@ -409,6 +519,10 @@ async def build_json_bundle(
             "updated_at": _isoformat(user.updated_at),
         },
         "commitment_settings": await _settings_row(session, user.id),
+        "notification_settings": await _notification_settings_row(
+            session, user.id
+        ),
+        "calendar_feed": await _calendar_feed_row(session, user.id),
         "projects": [_project_row(project) for project in projects],
         "tasks": [_task_row(task) for task in tasks],
         "ideas": [_idea_row(idea) for idea in ideas],
@@ -425,6 +539,9 @@ async def build_json_bundle(
             for focus in focus_sessions
         ],
         "reflections": [_reflection_row(row) for row in reflections],
+        "notification_logs": [
+            _notification_log_row(row) for row in notification_logs
+        ],
     }
 
 
@@ -500,12 +617,20 @@ async def _entity_rows(
             for interruption in rows.all()
         ]
 
+    if entity == "reflections":
+        rows = await session.scalars(
+            select(Reflection)
+            .where(Reflection.user_id == user_id)
+            .order_by(Reflection.reflection_date, Reflection.id)
+        )
+        return [_reflection_row(row) for row in rows.all()]
+
     rows = await session.scalars(
-        select(Reflection)
-        .where(Reflection.user_id == user_id)
-        .order_by(Reflection.reflection_date, Reflection.id)
+        select(NotificationLog)
+        .where(NotificationLog.user_id == user_id)
+        .order_by(NotificationLog.created_at, NotificationLog.id)
     )
-    return [_reflection_row(row) for row in rows.all()]
+    return [_notification_log_row(row) for row in rows.all()]
 
 
 def _csv_cell(value: Any) -> str | int:

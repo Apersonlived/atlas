@@ -17,6 +17,7 @@ const CSV_EXPORTS: { entity: ExportEntity; label: string }[] = [
   { entity: 'focus-sessions', label: 'Focus sessions' },
   { entity: 'focus-interruptions', label: 'Focus interruptions' },
   { entity: 'reflections', label: 'Reflections' },
+  { entity: 'notification-logs', label: 'Notification logs' },
 ]
 
 export function AccountPage() {

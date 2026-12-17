@@ -2,7 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { RequireAuth } from './components/RequireAuth'
 import { AccountPage } from './pages/AccountPage'
-import { ComingSoonPage } from './pages/ComingSoonPage'
+import { CalendarPage } from './pages/CalendarPage'
 import { FocusPage } from './pages/FocusPage'
 import { InboxPage } from './pages/InboxPage'
 import { LoginPage } from './pages/LoginPage'
@@ -13,6 +13,7 @@ import { ProjectDetailPage } from './pages/ProjectDetailPage'
 import { ProjectsPage } from './pages/ProjectsPage'
 import { ReflectPage } from './pages/ReflectPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { SettingsPage } from './pages/SettingsPage'
 import { TasksPage } from './pages/TasksPage'
 import { TodayPage } from './pages/TodayPage'
 
@@ -32,14 +33,8 @@ function App() {
           <Route path="focus" element={<FocusPage />} />
           <Route path="reflect" element={<ReflectPage />} />
           <Route path="inbox" element={<InboxPage />} />
-          <Route
-            path="calendar"
-            element={<ComingSoonPage section="Calendar" />}
-          />
-          <Route
-            path="settings"
-            element={<ComingSoonPage section="Settings" />}
-          />
+          <Route path="calendar" element={<CalendarPage />} />
+          <Route path="settings" element={<SettingsPage />} />
           <Route path="account" element={<AccountPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TaskForm } from './TaskForm'
@@ -44,6 +44,87 @@ describe('TaskForm', () => {
     )
   })
 
+  it('requires a reminder time when the reminder is enabled', async () => {
+    const user = userEvent.setup()
+    const createTask = vi.spyOn(api, 'createTask')
+    render(
+      <TaskForm projects={[]} onSaved={vi.fn()} onCancel={vi.fn()} />,
+    )
+
+    await user.type(screen.getByLabelText('Title'), 'Plan the week')
+    await user.click(screen.getByLabelText('Remind me about this task'))
+    expect(screen.getByLabelText('Reminder time')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Create task' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Set a reminder time or turn the reminder off.',
+    )
+    expect(createTask).not.toHaveBeenCalled()
+  })
+
+  it('sends an enabled reminder as an ISO timestamp', async () => {
+    const user = userEvent.setup()
+    const createTask = vi
+      .spyOn(api, 'createTask')
+      .mockResolvedValue(makeTask({ title: 'Plan the week' }))
+
+    render(
+      <TaskForm projects={[]} onSaved={vi.fn()} onCancel={vi.fn()} />,
+    )
+
+    await user.type(screen.getByLabelText('Title'), 'Plan the week')
+    await user.click(screen.getByLabelText('Remind me about this task'))
+    fireEvent.change(screen.getByLabelText('Reminder time'), {
+      target: { value: '2026-12-18T09:30' },
+    })
+    await user.click(screen.getByRole('button', { name: 'Create task' }))
+
+    expect(createTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reminder_enabled: true,
+        reminder_at: new Date('2026-12-18T09:30').toISOString(),
+      }),
+    )
+  })
+
+  it('clears an existing reminder when editing and turning it off', async () => {
+    const user = userEvent.setup()
+    const task = makeTask({
+      id: 4,
+      reminder_enabled: true,
+      reminder_at: '2026-12-18T14:30:00Z',
+    })
+    const updateTask = vi
+      .spyOn(api, 'updateTask')
+      .mockResolvedValue(makeTask({ id: 4 }))
+
+    render(
+      <TaskForm
+        task={task}
+        projects={[]}
+        onSaved={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    )
+
+    const toggle = screen.getByLabelText('Remind me about this task')
+    expect(toggle).toBeChecked()
+    expect(screen.getByLabelText('Reminder time')).toBeInTheDocument()
+    await user.click(toggle)
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    await waitFor(() => {
+      expect(updateTask).toHaveBeenCalledWith(
+        4,
+        expect.objectContaining({
+          reminder_enabled: false,
+          reminder_at: null,
+        }),
+      )
+    })
+  })
+
   it('saves a trimmed task with its project and estimate', async () => {
     const user = userEvent.setup()
     const project = makeProject()
@@ -75,6 +156,8 @@ describe('TaskForm', () => {
       parent_task_id: null,
       due_date: null,
       estimated_minutes: 45,
+      reminder_enabled: false,
+      reminder_at: null,
     })
     expect(onSaved).toHaveBeenCalledOnce()
   })
@@ -109,6 +192,8 @@ describe('TaskForm', () => {
       parent_task_id: 9,
       due_date: null,
       estimated_minutes: null,
+      reminder_enabled: false,
+      reminder_at: null,
     })
     expect(screen.getByLabelText('Project')).toBeDisabled()
   })

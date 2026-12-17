@@ -59,6 +59,33 @@ class FocusInterruptionCategory(str, Enum):
     OTHER = "other"
 
 
+class NotificationChannel(str, Enum):
+    """Free delivery channels supported for reminders."""
+
+    NTFY = "ntfy"
+    TELEGRAM = "telegram"
+
+
+class NotificationEventType(str, Enum):
+    """Deterministic notification triggers."""
+
+    MISSING_PLAN = "missing_plan"
+    MIT_NOT_STARTED = "mit_not_started"
+    DUE_TODAY = "due_today"
+    CLOSE_OUT = "close_out"
+    TASK_REMINDER = "task_reminder"
+    TEST = "test"
+
+
+class NotificationStatus(str, Enum):
+    """Delivery outcome recorded in the notification log."""
+
+    PENDING = "pending"
+    SENT = "sent"
+    FAILED = "failed"
+    SKIPPED = "skipped"
+
+
 def enum_values(enum_class: type[Enum]) -> list[str]:
     """Return member values so the database stores the SRS labels."""
 

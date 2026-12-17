@@ -9,6 +9,7 @@ from app.models.enums import Priority, TaskStatus
 from app.schemas.task import TaskCreate, TaskRead, TaskSort, TaskUpdate
 from app.services import tasks as task_service
 from app.services.tasks import (
+    InvalidReminderError,
     InvalidSubtaskError,
     UnknownParentTaskError,
     UnknownProjectError,
@@ -89,6 +90,8 @@ async def create_task(
         raise _unknown_parent() from exc
     except InvalidSubtaskError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except InvalidReminderError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     stats = await task_service.subtask_stats(
         session, current_user.id, [task.id]
@@ -130,6 +133,8 @@ async def update_task(
     except UnknownParentTaskError as exc:
         raise _unknown_parent() from exc
     except InvalidSubtaskError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except InvalidReminderError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     stats = await task_service.subtask_stats(

@@ -3,7 +3,15 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, func
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -13,7 +21,7 @@ if TYPE_CHECKING:
 
 
 class CommitmentSettings(Base):
-    """Limits and momentum preference for one account.
+    """Limits, preferences, and momentum state for one account.
 
     A missing row means the account has not changed the defaults yet; the
     service layer creates it on first read so defaults stay in one place.
@@ -26,6 +34,13 @@ class CommitmentSettings(Base):
         ),
         CheckConstraint(
             "daily_capacity_minutes > 0", name="daily_capacity_minutes_positive"
+        ),
+        CheckConstraint(
+            "week_start >= 0 AND week_start <= 6",
+            name="week_start_range",
+        ),
+        CheckConstraint(
+            "length(trim(timezone)) > 0", name="timezone_not_empty"
         ),
     )
 
@@ -44,6 +59,12 @@ class CommitmentSettings(Base):
     )
     momentum_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
+    )
+    timezone: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="UTC", server_default="UTC"
+    )
+    week_start: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

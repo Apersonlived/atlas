@@ -9,6 +9,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
+    CalendarEvent,
+    CalendarFeed,
     CommitmentSettings,
     DailyOutcome,
     DailyPlan,
@@ -16,12 +18,15 @@ from app.models import (
     FocusInterruption,
     FocusSession,
     Idea,
+    NotificationLog,
+    NotificationSettings,
     Project,
     Reflection,
     Session as SessionRow,
     Task,
     User,
 )
+from app.services import notification_adapters
 
 pytestmark = pytest.mark.anyio
 
@@ -39,6 +44,10 @@ OWNED_MODELS = (
     FocusInterruption,
     Reflection,
     SessionRow,
+    CalendarFeed,
+    CalendarEvent,
+    NotificationSettings,
+    NotificationLog,
 )
 
 
@@ -48,14 +57,20 @@ async def _register(client: AsyncClient, email: str):
     )
 
 
-async def _seed(client: AsyncClient, *, label: str) -> None:
+async def _seed(
+    client: AsyncClient, *, label: str, seed_notifications: bool = False
+) -> None:
     project = await client.post(
         "/api/projects", json={"title": f"{label} project"}
     )
     assert project.status_code == 201
     task = await client.post(
         "/api/tasks",
-        json={"title": f"{label} task", "project_id": project.json()["id"]},
+        json={
+            "title": f"{label} task",
+            "project_id": project.json()["id"],
+            "due_date": "2027-01-15",
+        },
     )
     assert task.status_code == 201
     task_id = task.json()["id"]
@@ -74,6 +89,16 @@ async def _seed(client: AsyncClient, *, label: str) -> None:
     )
     await client.get("/api/settings/commitment")
     await client.get("/api/momentum")
+    await client.get("/api/settings/notifications")
+    assert (await client.get("/api/calendar/export.ics")).status_code == 200
+    assert (await client.post("/api/calendar/feed")).status_code == 201
+    if seed_notifications:
+        updated = await client.patch(
+            "/api/settings/notifications",
+            json={"enabled": True, "destination": "test-topic"},
+        )
+        assert updated.status_code == 200
+        assert (await client.post("/api/notifications/test")).status_code == 200
     focus = await client.post(
         "/api/focus-sessions",
         json={"task_id": task_id, "planned_minutes": 20},
@@ -116,15 +141,20 @@ async def _delete(
 
 
 async def test_deletion_removes_only_that_account_data(
-    app: FastAPI, db_session: AsyncSession
+    app: FastAPI, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    async def _no_delivery(*args: object, **kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(notification_adapters, "deliver", _no_delivery)
+
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as first:
         registered = await _register(first, "delete-me@example.com")
         assert registered.status_code == 201
         first_id = registered.json()["id"]
-        await _seed(first, label="first")
+        await _seed(first, label="first", seed_notifications=True)
 
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
@@ -132,7 +162,7 @@ async def test_deletion_removes_only_that_account_data(
             kept = await _register(second, "keep-me@example.com")
             assert kept.status_code == 201
             kept_id = kept.json()["id"]
-            await _seed(second, label="second")
+            await _seed(second, label="second", seed_notifications=True)
 
             response = await _delete(first, email="delete-me@example.com")
 

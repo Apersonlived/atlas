@@ -8,17 +8,20 @@ your progress without punishment or unnecessary complexity.
 ## Project status
 
 Milestone 1 (Application Foundation), Milestone 2 (Planning, Subtasks,
-Commitment Guard), Milestone 3 (Accounts, Idea Inbox, Export), and Milestone 4
-(Focus Sessions and Reflections) are implemented. Accounts have isolated
-workspaces, and the app includes task-linked focus sessions with a floating
-timer, interruptions, daily reflections, a deterministic weekly review, the
-Idea Inbox, JSON/CSV export, account deletion, and rate-limited authentication.
-The backend skeleton, user-scoped PostgreSQL schema, migrations, project/task
-CRUD, daily plans, momentum, focus sessions, reflections, and health endpoints
+Commitment Guard), Milestone 3 (Accounts, Idea Inbox, Export), Milestone 4
+(Focus Sessions and Reflections), and Milestone 5 (Calendar Export and Free
+Notifications) are implemented. Accounts have isolated workspaces, and the app
+includes task-linked focus sessions with a floating timer, interruptions,
+daily reflections, a deterministic weekly review, the Idea Inbox, JSON/CSV
+export, account deletion, rate-limited authentication, ICS calendar export
+with a revocable subscription feed, and deterministic free notifications over
+ntfy or Telegram. The backend skeleton, user-scoped PostgreSQL schema,
+migrations, project/task CRUD, daily plans, momentum, focus sessions,
+reflections, calendar feeds, notification settings/logs, and health endpoints
 are in place. The React application provides Today with a daily plan editor,
-Overview, plan history, Focus, Reflect, Projects, Tasks, the Idea Inbox, and an
-Account page with exports and deletion against those APIs. Calendar and
-Settings remain disabled until their milestones land.
+Overview, plan history, Focus, Reflect, Projects, Tasks, the Idea Inbox,
+Calendar, Settings, and an Account page with exports and deletion against
+those APIs. Inline AI assistance remains Milestone 6.
 
 Live demo: <https://atlas-u2ib.onrender.com>.
 
@@ -214,15 +217,16 @@ and returns `503` when it is unavailable.
 ## Data export
 
 - The Account page downloads a JSON bundle and per-entity CSV files.
-- The JSON bundle contains the account email, commitment settings, projects,
-  tasks, ideas, daily plans with their items, daily outcomes, focus sessions,
-  focus interruptions, and reflections. It carries `schema_version` `"1.1"` and
-  an `exported_at` timestamp and never includes password hashes or session
-  tokens.
+- The JSON bundle contains the account email, commitment settings and
+  preferences, projects, tasks, ideas, daily plans with their items, daily
+  outcomes, focus sessions, focus interruptions, reflections, notification
+  settings and logs, and calendar feed status. It carries `schema_version`
+  `"1.2"` and an `exported_at` timestamp and never includes password hashes,
+  session tokens, calendar feed tokens, or bot tokens.
 - CSV exports cover projects, tasks, ideas, daily plans, plan items, daily
-  outcomes, focus sessions, focus interruptions, and reflections. Rows are
-  ordered by id (or by date for plans, outcomes, and reflections) so repeated
-  exports are stable.
+  outcomes, focus sessions, focus interruptions, reflections, and notification
+  logs. Rows are ordered by id (or by date for plans, outcomes, and
+  reflections) so repeated exports are stable.
 - Exports are read-only and scoped to the signed-in account. There is no import
   endpoint.
 
@@ -277,9 +281,57 @@ and returns `503` when it is unavailable.
 - Unfinished tasks are read from that day's plan rather than stored again in the
   reflection. Past dates can be viewed, edited, and reflected on; future dates
   are rejected. Existing reflections can be deleted.
-- The weekly view covers Monday through Sunday. Previous weeks are available;
-  future weeks are not. Blockers and distractions are split into lines, so one
-  obstacle per line yields better recurring-obstacle counts.
+- The weekly view follows your preferred week start and account time zone.
+  Previous weeks are available; future weeks are not. Blockers and distractions
+  are split into lines, so one obstacle per line yields better recurring-obstacle
+  counts.
+
+## Calendar export and feed
+
+- Calendar (`/calendar`) previews the next seven days of due dates and daily
+  plans, grouped by day. It is a read-only view: no month grid, drag-and-drop,
+  or two-way sync.
+- `Download .ics` exports all-day events for tasks with due dates (including
+  completed tasks) plus daily plan days (excluding rest days) as a downloadable
+  `.ics` file. Due and planned days can be toggled independently. Event UIDs are
+  stable per account and entity, and `SEQUENCE` increments only when an event's
+  content changes.
+- The calendar feed is inactive until you explicitly create it. The subscription
+  URL is signed with `CALENDAR_FEED_SECRET`, shown masked by default in the UI
+  with Reveal/Copy controls, and is never stored in plaintext. Rotating replaces
+  the token and immediately invalidates the old link; turning the feed off
+  disables it. Treat the URL like a password: anyone with it can see your
+  calendar.
+- Import the `.ics` file or feed URL into Google Calendar or Apple Calendar.
+  Calendar apps refresh on their own schedule, so updates can take time to
+  appear.
+
+## Notifications
+
+- Notifications are opt-in per account and use free channels only: ntfy
+  (default) or Telegram (requires `TELEGRAM_BOT_TOKEN` on the server). Configure
+  the channel, destination, quiet hours, daily cap, and trigger times in
+  Settings under Notifications, then use **Send test notification**.
+- Messages are generic and never include task titles. Four deterministic daily
+  triggers run in your account time zone: missing daily plan, MIT not started,
+  a generic count of open tasks due today, and end-of-day close-out when work is
+  unfinished. Tasks can also opt in to a specific reminder date and time, which
+  sends a generic message.
+- Deliveries are deduplicated per account, event, and day. Quiet hours record
+  skips instead of sending, and the daily cap limits sends per account per day.
+  The notification log on Settings lists recent sent, skipped, and failed
+  outcomes.
+- Calendar feed tokens and Telegram bot tokens are redacted from server logs.
+- The backend includes an in-process scheduler that dispatches due
+  notifications every 60 seconds while the process is awake. On free-tier
+  hosts that sleep when idle, also configure an external scheduler (for example
+  a free cron service or GitHub Actions schedule) to call
+  `POST /api/notifications/dispatch` with the header
+  `X-Dispatch-Secret: <NOTIFICATION_DISPATCH_SECRET>` every few minutes. The
+  endpoint returns a small summary and requires no session cookie. Set
+  `NOTIFICATION_SCHEDULER_ENABLED=false` if you want only external dispatch.
+  Free instances can take 30–90 seconds to wake, so an external request may
+  time out on the first attempt; the next run will succeed.
 
 ## Deployment (Render + Neon)
 
@@ -297,7 +349,14 @@ app, the API, and the health checks from one HTTPS origin.
    - `FRONTEND_ORIGIN` — the service URL, for example
      `https://atlas-u2ib.onrender.com` (exact origin, no trailing slash).
    - `BOOTSTRAP_EMAIL` — optional; defaults to `owner@atlas.local`.
-   `SESSION_SECRET` is generated by the blueprint.
+   `SESSION_SECRET`, `CALENDAR_FEED_SECRET`, and
+   `NOTIFICATION_DISPATCH_SECRET` are generated by the blueprint. Render's
+   `RENDER_EXTERNAL_URL` is used automatically for calendar feed links; set
+   `PUBLIC_BASE_URL` only if you use a custom domain.
+   Optional server-level notification defaults (account Settings override
+   these when set): `NTFY_TOPIC`, `TELEGRAM_BOT_TOKEN`, and
+   `TELEGRAM_CHAT_ID`. Set `NOTIFICATION_SCHEDULER_ENABLED=false` if you only
+   want external dispatch.
 4. Deploy. The container runs `alembic upgrade head` on start, then Uvicorn
    binds `$PORT`. `/health` is the health check.
 5. Create accounts through `/register`. To reset a password, run the CLI
@@ -319,10 +378,8 @@ Notes:
 
 ## Not yet available
 
-- Calendar export and notifications (Milestone 5) and inline AI assistance
-  (Milestone 6).
-- Calendar and Settings screens. Their navigation items are disabled and marked
-  "Coming in a later milestone".
+- Inline AI assistance (Milestone 6). AI is not part of the application yet;
+  Ollama + Llama 3.2 will be a local, optional assistant behind the backend.
 
 ## Verification
 

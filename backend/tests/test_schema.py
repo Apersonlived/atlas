@@ -1,10 +1,14 @@
 """Schema invariants that must match the SRS."""
 
 from app.models import (
+    CalendarEvent,
+    CalendarFeed,
     DailyPlanItem,
     DailyOutcome,
     FocusInterruption,
     FocusSession,
+    NotificationLog,
+    NotificationSettings,
     Project,
     Reflection,
     Task,
@@ -13,6 +17,9 @@ from app.models.enums import (
     DailyOutcomeState,
     FocusInterruptionCategory,
     FocusSessionStatus,
+    NotificationChannel,
+    NotificationEventType,
+    NotificationStatus,
     Priority,
     ProjectStatus,
     TaskStatus,
@@ -77,3 +84,35 @@ def test_focus_and_reflection_enums_and_deletion_policies() -> None:
     assert focus_user_fk.ondelete == "CASCADE"
     assert interruption_session_fk.ondelete == "CASCADE"
     assert reflection_user_fk.ondelete == "CASCADE"
+
+
+def test_calendar_and_notification_schema_invariants() -> None:
+    assert NotificationSettings.__table__.c.channel.type.enums == [
+        channel.value for channel in NotificationChannel
+    ]
+    assert NotificationLog.__table__.c.event_type.type.enums == [
+        event.value for event in NotificationEventType
+    ]
+    assert NotificationLog.__table__.c.status.type.enums == [
+        status.value for status in NotificationStatus
+    ]
+
+    feed_user_fk = next(iter(CalendarFeed.__table__.c.user_id.foreign_keys))
+    event_user_fk = next(
+        iter(CalendarEvent.__table__.c.user_id.foreign_keys)
+    )
+    settings_user_fk = next(
+        iter(NotificationSettings.__table__.c.user_id.foreign_keys)
+    )
+    log_user_fk = next(
+        iter(NotificationLog.__table__.c.user_id.foreign_keys)
+    )
+    assert feed_user_fk.ondelete == "CASCADE"
+    assert event_user_fk.ondelete == "CASCADE"
+    assert settings_user_fk.ondelete == "CASCADE"
+    assert log_user_fk.ondelete == "CASCADE"
+
+    assert CalendarFeed.__table__.c.token_nonce.nullable is True
+    assert Task.__table__.c.reminder_enabled.default.arg is False
+    assert Task.__table__.c.reminder_at.default is None
+    assert Task.__table__.c.reminder_at.nullable is True

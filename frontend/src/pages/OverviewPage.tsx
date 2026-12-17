@@ -383,6 +383,8 @@ export function OverviewPage() {
                   active_project_limit: 3,
                   daily_capacity_minutes: 180,
                   momentum_enabled: false,
+                  timezone: 'UTC',
+                  week_start: 0,
                 }
               }
               pending={settingsPending}

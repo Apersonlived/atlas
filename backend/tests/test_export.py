@@ -9,7 +9,11 @@ from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import CommitmentSettings, User
+from app.models import (
+    CommitmentSettings,
+    NotificationSettings,
+    User,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -89,7 +93,7 @@ async def test_json_bundle_includes_every_owned_entity(
     )
 
     bundle = response.json()
-    assert bundle["schema_version"] == "1.1"
+    assert bundle["schema_version"] == "1.2"
     assert datetime.fromisoformat(bundle["exported_at"]).tzinfo is not None
     assert bundle["account"]["email"] == user.email
 
@@ -97,8 +101,20 @@ async def test_json_bundle_includes_every_owned_entity(
     assert bundle["projects"][0]["status"] == "Planned"
     assert bundle["tasks"][0]["id"] == task["id"]
     assert bundle["tasks"][0]["project_id"] == project["id"]
+    assert bundle["tasks"][0]["reminder_enabled"] is False
+    assert bundle["tasks"][0]["reminder_at"] is None
     assert bundle["ideas"][0]["status"] == "parked"
     assert bundle["commitment_settings"]["active_project_limit"] == 3
+    assert bundle["commitment_settings"]["timezone"] == "UTC"
+    assert bundle["commitment_settings"]["week_start"] == 0
+    assert bundle["notification_settings"]["enabled"] is False
+    assert bundle["notification_settings"]["channel"] == "ntfy"
+    assert bundle["notification_settings"]["daily_cap"] == 5
+    assert bundle["calendar_feed"] == {
+        "active": False,
+        "token_created_at": None,
+    }
+    assert bundle["notification_logs"] == []
 
     assert len(bundle["daily_plans"]) == 1
     plan = bundle["daily_plans"][0]
@@ -158,12 +174,20 @@ async def test_export_does_not_create_empty_settings_rows(
     assert settings["active_project_limit"] == 3
     assert settings["daily_capacity_minutes"] == 180
     assert settings["momentum_enabled"] is False
+    assert settings["timezone"] == "UTC"
+    assert settings["week_start"] == 0
     assert settings["created_at"] is None
 
     count = await db_session.scalar(
         select(func.count()).select_from(CommitmentSettings)
     )
     assert count == 0
+    notification_settings = response.json()["notification_settings"]
+    assert notification_settings["enabled"] is False
+    assert notification_settings["created_at"] is None
+    assert await db_session.scalar(
+        select(func.count()).select_from(NotificationSettings)
+    ) == 0
 
 
 async def test_csv_entities_have_stable_headers_and_scoped_rows(
@@ -204,6 +228,8 @@ async def test_csv_entities_have_stable_headers_and_scoped_rows(
     assert tasks[0]["id"] == str(task["id"])
     assert tasks[0]["project_id"] == str(project["id"])
     assert tasks[0]["estimated_minutes"] == "40"
+    assert tasks[0]["reminder_enabled"] == "false"
+    assert tasks[0]["reminder_at"] == ""
 
     ideas = list(
         csv.DictReader(
