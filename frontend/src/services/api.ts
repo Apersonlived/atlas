@@ -5,6 +5,11 @@ import type {
   CommitmentSettingsUpdate,
   DeleteAccountInput,
   ExportEntity,
+  FocusInterruption,
+  FocusInterruptionInput,
+  FocusSession,
+  FocusSessionStartInput,
+  FocusSessionStatus,
   Idea,
   IdeaCreateInput,
   IdeaStatus,
@@ -20,11 +25,14 @@ import type {
   ProjectGuard,
   ProjectUpdateInput,
   PromoteIdeaInput,
+  Reflection,
+  ReflectionInput,
   RegisterInput,
   Task,
   TaskCreateInput,
   TaskFilters,
   TaskUpdateInput,
+  WeeklySummary,
 } from '../types/models'
 
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '')
@@ -34,12 +42,18 @@ type QueryValue = string | number | boolean | undefined
 export class ApiError extends Error {
   readonly status: number
   readonly detail: string
+  readonly activeSession: FocusSession | null
 
-  constructor(status: number, detail: string) {
+  constructor(
+    status: number,
+    detail: string,
+    activeSession: FocusSession | null = null,
+  ) {
     super(detail)
     this.name = 'ApiError'
     this.status = status
     this.detail = detail
+    this.activeSession = activeSession
   }
 }
 
@@ -54,22 +68,41 @@ function queryString(values: Record<string, QueryValue>): string {
   return query ? `?${query}` : ''
 }
 
-async function errorDetail(response: Response): Promise<string> {
+interface ErrorBody {
+  detail: string
+  activeSession: FocusSession | null
+}
+
+async function parseError(response: Response): Promise<ErrorBody> {
   try {
     const body: unknown = await response.json()
     if (typeof body === 'object' && body !== null && 'detail' in body) {
       const detail = (body as { detail: unknown }).detail
+      const active =
+        'active_session' in body
+          ? (body as { active_session?: unknown }).active_session
+          : null
+      const activeSession =
+        typeof active === 'object' && active !== null
+          ? (active as FocusSession)
+          : null
       if (typeof detail === 'string') {
-        return detail
+        return { detail, activeSession }
       }
       if (Array.isArray(detail)) {
-        return 'Please check the highlighted fields.'
+        return {
+          detail: 'Please check the highlighted fields.',
+          activeSession,
+        }
       }
     }
   } catch {
     // A non-JSON error body falls back to the status message.
   }
-  return `That request failed (${response.status}). Try again.`
+  return {
+    detail: `That request failed (${response.status}). Try again.`,
+    activeSession: null,
+  }
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -88,7 +121,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (response.status === 401 && typeof window !== 'undefined') {
       window.dispatchEvent(new Event('atlas:unauthorized'))
     }
-    throw new ApiError(response.status, await errorDetail(response))
+    const parsed = await parseError(response)
+    throw new ApiError(response.status, parsed.detail, parsed.activeSession)
   }
 
   if (response.status === 204) {
@@ -329,5 +363,122 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     })
+  },
+
+  getActiveFocusSession(): Promise<FocusSession | null> {
+    return request<FocusSession | null>('/focus-sessions/active')
+  },
+
+  listFocusSessions(
+    filters: {
+      status?: FocusSessionStatus
+      task_id?: number
+      limit?: number
+    } = {},
+  ): Promise<FocusSession[]> {
+    return request<FocusSession[]>(
+      `/focus-sessions${queryString({
+        status: filters.status,
+        task_id: filters.task_id,
+        limit: filters.limit,
+      })}`,
+    )
+  },
+
+  getFocusSession(sessionId: number): Promise<FocusSession> {
+    return request<FocusSession>(`/focus-sessions/${sessionId}`)
+  },
+
+  startFocusSession(payload: FocusSessionStartInput): Promise<FocusSession> {
+    return request<FocusSession>('/focus-sessions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  pauseFocusSession(sessionId: number): Promise<FocusSession> {
+    return request<FocusSession>(`/focus-sessions/${sessionId}/pause`, {
+      method: 'POST',
+    })
+  },
+
+  resumeFocusSession(sessionId: number): Promise<FocusSession> {
+    return request<FocusSession>(`/focus-sessions/${sessionId}/resume`, {
+      method: 'POST',
+    })
+  },
+
+  finishFocusSession(sessionId: number, note?: string): Promise<FocusSession> {
+    return request<FocusSession>(`/focus-sessions/${sessionId}/finish`, {
+      method: 'POST',
+      body: JSON.stringify({ note: note?.trim() || null }),
+    })
+  },
+
+  abandonFocusSession(
+    sessionId: number,
+    note?: string,
+  ): Promise<FocusSession> {
+    return request<FocusSession>(`/focus-sessions/${sessionId}/abandon`, {
+      method: 'POST',
+      body: JSON.stringify({ note: note?.trim() || null }),
+    })
+  },
+
+  recordFocusInterruption(
+    sessionId: number,
+    payload: FocusInterruptionInput,
+  ): Promise<FocusInterruption> {
+    return request<FocusInterruption>(
+      `/focus-sessions/${sessionId}/interruptions`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    )
+  },
+
+  listFocusInterruptions(sessionId: number): Promise<FocusInterruption[]> {
+    return request<FocusInterruption[]>(
+      `/focus-sessions/${sessionId}/interruptions`,
+    )
+  },
+
+  listReflections(
+    filters: { from_date?: string; to_date?: string; limit?: number } = {},
+  ): Promise<Reflection[]> {
+    return request<Reflection[]>(
+      `/reflections${queryString({
+        from_date: filters.from_date,
+        to_date: filters.to_date,
+        limit: filters.limit,
+      })}`,
+    )
+  },
+
+  getReflection(reflectionDate: string): Promise<Reflection> {
+    return request<Reflection>(`/reflections/${reflectionDate}`)
+  },
+
+  saveReflection(
+    reflectionDate: string,
+    payload: ReflectionInput,
+  ): Promise<Reflection> {
+    return request<Reflection>(`/reflections/${reflectionDate}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  deleteReflection(reflectionDate: string): Promise<void> {
+    return request<void>(`/reflections/${reflectionDate}`, {
+      method: 'DELETE',
+    })
+  },
+
+  getWeeklySummary(weekStart?: string): Promise<WeeklySummary> {
+    return request<WeeklySummary>(
+      `/reflections/weekly${queryString({ week_start: weekStart })}`,
+    )
   },
 }

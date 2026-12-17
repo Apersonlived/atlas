@@ -21,8 +21,8 @@ const primaryItems = [
   { to: '/', label: 'Today', icon: TodayIcon, end: true, enabled: true },
   { to: '/projects', label: 'Projects', icon: ProjectsIcon, enabled: true },
   { to: '/tasks', label: 'Tasks', icon: TasksIcon, enabled: true },
-  { to: '/focus', label: 'Focus', icon: FocusIcon, enabled: false },
-  { to: '/reflect', label: 'Reflect', icon: ReflectIcon, enabled: false },
+  { to: '/focus', label: 'Focus', icon: FocusIcon, enabled: true },
+  { to: '/reflect', label: 'Reflect', icon: ReflectIcon, enabled: true },
 ]
 
 const secondaryItems = [
@@ -38,7 +38,7 @@ interface MoreItem {
 }
 
 const moreItems: MoreItem[] = [
-  { label: 'Reflect', icon: ReflectIcon, enabled: false },
+  { to: '/reflect', label: 'Reflect', icon: ReflectIcon, enabled: true },
   { to: '/inbox', label: 'Inbox', icon: InboxIcon, enabled: true },
   { label: 'Calendar', icon: CalendarIcon, enabled: false },
   { label: 'Settings', icon: SettingsIcon, enabled: false },
@@ -202,14 +202,10 @@ export function Sidebar() {
           <TasksIcon />
           <span>Tasks</span>
         </NavLink>
-        <span
-          className="bottom-nav__link bottom-nav__link--disabled"
-          aria-disabled="true"
-          title={COMING_SOON}
-        >
+        <NavLink to="/focus" className="bottom-nav__link">
           <FocusIcon />
           <span>Focus</span>
-        </span>
+        </NavLink>
         <button
           type="button"
           className="bottom-nav__link"

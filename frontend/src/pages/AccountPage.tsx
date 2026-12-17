@@ -14,6 +14,9 @@ const CSV_EXPORTS: { entity: ExportEntity; label: string }[] = [
   { entity: 'daily-plans', label: 'Daily plans' },
   { entity: 'daily-plan-items', label: 'Plan items' },
   { entity: 'daily-outcomes', label: 'Daily outcomes' },
+  { entity: 'focus-sessions', label: 'Focus sessions' },
+  { entity: 'focus-interruptions', label: 'Focus interruptions' },
+  { entity: 'reflections', label: 'Reflections' },
 ]
 
 export function AccountPage() {

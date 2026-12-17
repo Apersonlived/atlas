@@ -15,7 +15,11 @@ import type {
   PlanSummary,
   ProjectGuard,
 } from '../types/models'
-import { formatMinutes, formatShortDate } from '../utils/format'
+import {
+  formatMinuteCount,
+  formatMinutes,
+  formatShortDate,
+} from '../utils/format'
 
 const PERIODS = [7, 30, 90] as const
 type Period = (typeof PERIODS)[number]
@@ -234,18 +238,61 @@ export function OverviewPage() {
               </span>
               <span className="stat-card__label">Plan follow-through</span>
             </div>
-            <div className="stat-card stat-card--muted">
+            <div className="stat-card">
               <span className="stat-card__value">
-                {data.overview.stats.focus_minutes > 0
-                  ? formatMinutes(data.overview.stats.focus_minutes)
-                  : '—'}
+                {formatMinuteCount(data.overview.stats.focus_minutes)}
               </span>
               <span className="stat-card__label">Focus time</span>
               <span className="stat-card__note">
-                Arrives with Focus sessions
+                From completed focus sessions
               </span>
             </div>
           </section>
+
+          {data.overview.focus_by_project.length > 0 ? (
+            <section className="section" aria-label="Focus time by project">
+              <div className="section__header">
+                <h2>Focus by project</h2>
+                <Link className="text-link" to="/focus">
+                  Focus
+                </Link>
+              </div>
+              <div className="focus-bars">
+                {data.overview.focus_by_project.map((item) => {
+                  const max = Math.max(
+                    ...data.overview.focus_by_project.map(
+                      (entry) => entry.minutes,
+                    ),
+                  )
+                  const width =
+                    max > 0
+                      ? Math.max(4, Math.round((item.minutes / max) * 100))
+                      : 0
+                  return (
+                    <div className="focus-bar-row" key={item.project_id}>
+                      <div className="focus-bar-row__head">
+                        <Link
+                          className="focus-bar-row__title"
+                          to={`/projects/${item.project_id}`}
+                        >
+                          {item.project_title}
+                        </Link>
+                        <span className="focus-bar-row__minutes">
+                          {formatMinuteCount(item.minutes)}
+                        </span>
+                      </div>
+                      <div className="focus-bar-row__track" aria-hidden="true">
+                        <span
+                          className="focus-bar-row__fill"
+                          style={{ width: `${width}%` }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          ) : null}
 
           {data.overview.momentum.enabled ? (
             <MomentumStrip momentum={data.overview.momentum} />

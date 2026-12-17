@@ -1,4 +1,12 @@
-import type { Plan, PlanItem, Project, Task } from '../types/models'
+import type {
+  FocusInterruption,
+  FocusSession,
+  Plan,
+  PlanItem,
+  Project,
+  Reflection,
+  Task,
+} from '../types/models'
 
 export function makeProject(overrides: Partial<Project> = {}): Project {
   return {
@@ -49,6 +57,60 @@ export function makePlanItem(overrides: Partial<PlanItem> = {}): PlanItem {
     task_status: 'Todo',
     project_id: null,
     project_title: null,
+    ...overrides,
+  }
+}
+
+export function makeFocusInterruption(
+  overrides: Partial<FocusInterruption> = {},
+): FocusInterruption {
+  return {
+    id: 1,
+    session_id: 1,
+    category: 'internal',
+    note: null,
+    created_at: '2026-12-17T09:05:00Z',
+    updated_at: '2026-12-17T09:05:00Z',
+    ...overrides,
+  }
+}
+
+export function makeFocusSession(
+  overrides: Partial<FocusSession> = {},
+): FocusSession {
+  return {
+    id: 1,
+    task_id: 1,
+    task_title: 'Fix the hero layout',
+    planned_minutes: 25,
+    status: 'active',
+    started_at: '2026-12-17T09:00:00Z',
+    ended_at: null,
+    paused_at: null,
+    paused_seconds: 0,
+    actual_seconds: null,
+    closing_note: null,
+    elapsed_seconds: 0,
+    remaining_seconds: 1500,
+    interruptions: [],
+    created_at: '2026-12-17T09:00:00Z',
+    updated_at: '2026-12-17T09:00:00Z',
+    ...overrides,
+  }
+}
+
+export function makeReflection(
+  overrides: Partial<Reflection> = {},
+): Reflection {
+  return {
+    id: 1,
+    reflection_date: '2026-12-17',
+    completed_work: 'Finished the draft',
+    blockers: 'Waiting on review',
+    distractions: null,
+    notes: null,
+    created_at: '2026-12-17T18:00:00Z',
+    updated_at: '2026-12-17T18:00:00Z',
     ...overrides,
   }
 }

@@ -8,15 +8,17 @@ your progress without punishment or unnecessary complexity.
 ## Project status
 
 Milestone 1 (Application Foundation), Milestone 2 (Planning, Subtasks,
-Commitment Guard), and Milestone 3 (Accounts, Idea Inbox, Export) are
-implemented. Accounts have isolated workspaces, and the app includes the Idea
-Inbox, JSON/CSV export, account deletion, and rate-limited authentication. The
-backend skeleton, user-scoped PostgreSQL schema, migrations, project/task CRUD,
-daily plans, momentum, and health endpoints are in place. The React application
-provides Today with a daily plan editor, Overview, plan history, Projects,
-Tasks, the Idea Inbox, and an Account page with exports and deletion against
-those APIs. Other navigation sections are visible but disabled until their
-milestones land.
+Commitment Guard), Milestone 3 (Accounts, Idea Inbox, Export), and Milestone 4
+(Focus Sessions and Reflections) are implemented. Accounts have isolated
+workspaces, and the app includes task-linked focus sessions with a floating
+timer, interruptions, daily reflections, a deterministic weekly review, the
+Idea Inbox, JSON/CSV export, account deletion, and rate-limited authentication.
+The backend skeleton, user-scoped PostgreSQL schema, migrations, project/task
+CRUD, daily plans, momentum, focus sessions, reflections, and health endpoints
+are in place. The React application provides Today with a daily plan editor,
+Overview, plan history, Focus, Reflect, Projects, Tasks, the Idea Inbox, and an
+Account page with exports and deletion against those APIs. Calendar and
+Settings remain disabled until their milestones land.
 
 Live demo: <https://atlas-u2ib.onrender.com>.
 
@@ -196,7 +198,8 @@ and returns `503` when it is unavailable.
   command above for password resets; there is no email reset in this scope.
 - Deleting an account is permanent and requires typing the signed-in email and
   the account password. It removes that account's projects, tasks, ideas,
-  plans, outcomes, settings, and sessions; other accounts are untouched.
+  plans, outcomes, settings, focus sessions, reflections, and auth sessions;
+  other accounts are untouched.
 
 ## Idea Inbox
 
@@ -212,12 +215,14 @@ and returns `503` when it is unavailable.
 
 - The Account page downloads a JSON bundle and per-entity CSV files.
 - The JSON bundle contains the account email, commitment settings, projects,
-  tasks, ideas, daily plans with their items, and daily outcomes. It carries a
-  `schema_version` and an `exported_at` timestamp and never includes password
-  hashes or session tokens.
-- CSV exports cover projects, tasks, ideas, daily plans, plan items, and daily
-  outcomes. Rows are ordered by id (or by date for plans and outcomes) so
-  repeated exports are stable.
+  tasks, ideas, daily plans with their items, daily outcomes, focus sessions,
+  focus interruptions, and reflections. It carries `schema_version` `"1.1"` and
+  an `exported_at` timestamp and never includes password hashes or session
+  tokens.
+- CSV exports cover projects, tasks, ideas, daily plans, plan items, daily
+  outcomes, focus sessions, focus interruptions, and reflections. Rows are
+  ordered by id (or by date for plans, outcomes, and reflections) so repeated
+  exports are stable.
 - Exports are read-only and scoped to the signed-in account. There is no import
   endpoint.
 
@@ -242,6 +247,39 @@ and returns `503` when it is unavailable.
 - Subtasks are one level deep. They inherit their parent's project, their
   estimate is ignored in planning while subtasks exist, and completing all
   subtasks never completes the parent automatically.
+
+## Focus sessions
+
+- The Focus page (`/focus`) starts a session against one open task. A planned
+  duration is optional; there is no fixed Pomodoro schedule.
+- A session can be paused, resumed, finished, or abandoned. Paused time is
+  excluded from actual focus time. Completing or abandoning requires
+  confirmation or a closing note step, and finished sessions are read-only.
+- At most one session can be open per account. The active session is stored on
+  the server, so refreshing or signing in elsewhere keeps the timer accurate.
+- Interruptions can be logged while a session is active or paused, with a
+  category (internal, external, break, other) and an optional note.
+- A floating timer stays visible across navigation while a session is open and
+  offers pause/resume plus a link back to Focus.
+- The session summary shows planned versus actual focus time. Overview lists
+  completed focus minutes and focus time by project for the selected period.
+- The weekly review reports completed/abandoned sessions, planned versus actual
+  minutes, interruptions by category, task completion counts, plan and MIT
+  counts, reflections written, recurring blockers/distractions normalized across
+  at least two reflection days, time by task, and deterministic insights.
+
+## Reflections
+
+- Reflect (`/reflect`) has a Daily reflection view and a Weekly review view.
+- Daily reflections are stored once per account and date. They capture
+  completed work, blockers, distractions, and optional notes; at least one
+  non-empty field is required.
+- Unfinished tasks are read from that day's plan rather than stored again in the
+  reflection. Past dates can be viewed, edited, and reflected on; future dates
+  are rejected. Existing reflections can be deleted.
+- The weekly view covers Monday through Sunday. Previous weeks are available;
+  future weeks are not. Blockers and distractions are split into lines, so one
+  obstacle per line yields better recurring-obstacle counts.
 
 ## Deployment (Render + Neon)
 
@@ -281,10 +319,10 @@ Notes:
 
 ## Not yet available
 
-- Focus sessions, reflections, calendar, notifications, and AI assistance
-  (later milestones).
-- Focus, Reflect, Calendar, and Settings screens. Their navigation items are
-  disabled and marked "Coming in a later milestone".
+- Calendar export and notifications (Milestone 5) and inline AI assistance
+  (Milestone 6).
+- Calendar and Settings screens. Their navigation items are disabled and marked
+  "Coming in a later milestone".
 
 ## Verification
 

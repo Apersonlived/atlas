@@ -254,6 +254,129 @@ export type ExportEntity =
   | 'daily-plans'
   | 'daily-plan-items'
   | 'daily-outcomes'
+  | 'focus-sessions'
+  | 'focus-interruptions'
+  | 'reflections'
+
+export type FocusSessionStatus = 'active' | 'paused' | 'completed' | 'abandoned'
+
+export type FocusInterruptionCategory =
+  | 'internal'
+  | 'external'
+  | 'break'
+  | 'other'
+
+export interface FocusInterruption {
+  id: number
+  session_id: number
+  category: FocusInterruptionCategory
+  note: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface FocusSession {
+  id: number
+  task_id: number | null
+  task_title: string
+  planned_minutes: number | null
+  status: FocusSessionStatus
+  started_at: string
+  ended_at: string | null
+  paused_at: string | null
+  paused_seconds: number
+  actual_seconds: number | null
+  closing_note: string | null
+  elapsed_seconds: number
+  remaining_seconds: number | null
+  interruptions: FocusInterruption[]
+  created_at: string
+  updated_at: string
+}
+
+export interface FocusSessionStartInput {
+  task_id: number
+  planned_minutes?: number | null
+}
+
+export interface FocusInterruptionInput {
+  category: FocusInterruptionCategory
+  note?: string | null
+}
+
+export interface Reflection {
+  id: number
+  reflection_date: string
+  completed_work: string | null
+  blockers: string | null
+  distractions: string | null
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface ReflectionInput {
+  completed_work?: string | null
+  blockers?: string | null
+  distractions?: string | null
+  notes?: string | null
+}
+
+export interface InterruptionBreakdown {
+  internal: number
+  external: number
+  break: number
+  other: number
+}
+
+export interface WeeklyFocusSummary {
+  completed_sessions: number
+  abandoned_sessions: number
+  planned_minutes: number
+  actual_minutes: number
+  interruptions_total: number
+  interruptions_by_category: InterruptionBreakdown
+}
+
+export interface WeeklyTaskSummary {
+  tasks_completed: number
+  days_planned: number
+  rest_days: number
+  planned_items: number
+  unfinished_items: number
+  mits_planned: number
+  mits_kept: number
+}
+
+export interface TaskTimeSummary {
+  task_id: number | null
+  task_title: string
+  session_count: number
+  planned_minutes: number
+  actual_minutes: number
+  interruption_count: number
+}
+
+export interface RecurringItem {
+  text: string
+  count: number
+}
+
+export interface RecurringObstacles {
+  blockers: RecurringItem[]
+  distractions: RecurringItem[]
+}
+
+export interface WeeklySummary {
+  week_start: string
+  week_end: string
+  focus: WeeklyFocusSummary
+  tasks: WeeklyTaskSummary
+  reflections_count: number
+  recurring_obstacles: RecurringObstacles
+  task_time: TaskTimeSummary[]
+  insights: string[]
+}
 
 export interface Account {
   id: number

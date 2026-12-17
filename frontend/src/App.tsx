@@ -3,6 +3,7 @@ import { AppShell } from './components/AppShell'
 import { RequireAuth } from './components/RequireAuth'
 import { AccountPage } from './pages/AccountPage'
 import { ComingSoonPage } from './pages/ComingSoonPage'
+import { FocusPage } from './pages/FocusPage'
 import { InboxPage } from './pages/InboxPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -10,6 +11,7 @@ import { OverviewPage } from './pages/OverviewPage'
 import { PlanHistoryPage } from './pages/PlanHistoryPage'
 import { ProjectDetailPage } from './pages/ProjectDetailPage'
 import { ProjectsPage } from './pages/ProjectsPage'
+import { ReflectPage } from './pages/ReflectPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { TasksPage } from './pages/TasksPage'
 import { TodayPage } from './pages/TodayPage'
@@ -27,8 +29,8 @@ function App() {
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="projects/:projectId" element={<ProjectDetailPage />} />
           <Route path="tasks" element={<TasksPage />} />
-          <Route path="focus" element={<ComingSoonPage section="Focus" />} />
-          <Route path="reflect" element={<ComingSoonPage section="Reflect" />} />
+          <Route path="focus" element={<FocusPage />} />
+          <Route path="reflect" element={<ReflectPage />} />
           <Route path="inbox" element={<InboxPage />} />
           <Route
             path="calendar"

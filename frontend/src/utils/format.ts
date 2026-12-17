@@ -93,6 +93,40 @@ export function progressPercent(completed: number, total: number): number {
   return Math.round((completed / total) * 100)
 }
 
+export function formatMinuteCount(minutes: number): string {
+  if (minutes <= 0) {
+    return '0m'
+  }
+  return formatMinutes(minutes)
+}
+
+export function formatSecondsAsMinutes(seconds: number): string {
+  if (seconds <= 0) {
+    return '0m'
+  }
+  return formatMinutes(Math.round(seconds / 60)) || '<1m'
+}
+
+export function formatTimer(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds))
+  const hours = Math.floor(safe / 3600)
+  const minutes = Math.floor((safe % 3600) / 60)
+  const seconds = safe % 60
+  const minutesPart = String(minutes).padStart(2, '0')
+  const secondsPart = String(seconds).padStart(2, '0')
+  if (hours > 0) {
+    return `${hours}:${minutesPart}:${secondsPart}`
+  }
+  return `${minutesPart}:${secondsPart}`
+}
+
+export function startOfWeek(value = localDateString()): string {
+  const date = parseDateOnly(value)
+  const offset = (date.getDay() + 6) % 7
+  date.setDate(date.getDate() - offset)
+  return localDateString(date)
+}
+
 export function greetingFor(date = new Date()): string {
   const hour = date.getHours()
   if (hour < 12) {
