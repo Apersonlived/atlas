@@ -378,6 +378,7 @@ export interface FocusSession {
   closing_note: string | null
   elapsed_seconds: number
   remaining_seconds: number | null
+  overtime_seconds: number | null
   interruptions: FocusInterruption[]
   created_at: string
   updated_at: string

@@ -94,6 +94,7 @@ export function makeFocusSession(
     closing_note: null,
     elapsed_seconds: 0,
     remaining_seconds: 1500,
+    overtime_seconds: 0,
     interruptions: [],
     created_at: '2026-12-17T09:00:00Z',
     updated_at: '2026-12-17T09:00:00Z',

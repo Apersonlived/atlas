@@ -8,6 +8,25 @@ import type {
 } from '../types/models'
 import { FocusContext } from './FocusContext'
 
+const FOCUS_SYNC_CHANNEL = 'atlas-focus-sync'
+
+interface FocusSyncMessage {
+  type: 'session'
+  session: FocusSession | null
+}
+
+function publishSession(session: FocusSession | null) {
+  if (typeof BroadcastChannel === 'undefined') {
+    return
+  }
+  const channel = new BroadcastChannel(FOCUS_SYNC_CHANNEL)
+  channel.postMessage({
+    type: 'session',
+    session,
+  } satisfies FocusSyncMessage)
+  channel.close()
+}
+
 export function FocusProvider({ children }: { children: ReactNode }) {
   const [activeSession, setActiveSession] = useState<FocusSession | null>(null)
   const [baseElapsed, setBaseElapsed] = useState(0)
@@ -20,6 +39,26 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     setBaseElapsed(session?.elapsed_seconds ?? 0)
     setSyncedAt(Date.now())
   }, [])
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') {
+      return
+    }
+    const channel = new BroadcastChannel(FOCUS_SYNC_CHANNEL)
+    channel.onmessage = (event: MessageEvent<FocusSyncMessage>) => {
+      if (event.data?.type === 'session') {
+        applySession(event.data.session)
+      }
+    }
+    return () => {
+      channel.close()
+    }
+  }, [applySession])
+
+  const hasActiveSession = activeSession !== null
+  useEffect(() => {
+    window.atlasDesktop?.setFocusActive(hasActiveSession)
+  }, [hasActiveSession])
 
   const reloadActive = useCallback(async () => {
     try {
@@ -64,6 +103,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       try {
         const session = await api.startFocusSession(input)
         applySession(session)
+        publishSession(session)
         setError(null)
         return session
       } catch (cause) {
@@ -82,6 +122,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     }
     const updated = await api.pauseFocusSession(activeSession.id)
     applySession(updated)
+    publishSession(updated)
     return updated
   }, [activeSession, applySession])
 
@@ -91,6 +132,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     }
     const updated = await api.resumeFocusSession(activeSession.id)
     applySession(updated)
+    publishSession(updated)
     return updated
   }, [activeSession, applySession])
 
@@ -120,6 +162,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       }
       const finished = await api.finishFocusSession(activeSession.id, note)
       applySession(null)
+      publishSession(null)
       return finished
     },
     [activeSession, applySession],
@@ -132,6 +175,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       }
       const abandoned = await api.abandonFocusSession(activeSession.id, note)
       applySession(null)
+      publishSession(null)
       return abandoned
     },
     [activeSession, applySession],

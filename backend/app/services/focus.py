@@ -330,10 +330,14 @@ def serialize_session(
 
     current = now or _now()
     elapsed = _elapsed_seconds(focus, current)
+    planned_seconds = (
+        focus.planned_minutes * 60 if focus.planned_minutes is not None else None
+    )
     remaining = (
-        max(focus.planned_minutes * 60 - elapsed, 0)
-        if focus.planned_minutes is not None
-        else None
+        max(planned_seconds - elapsed, 0) if planned_seconds is not None else None
+    )
+    overtime = (
+        max(elapsed - planned_seconds, 0) if planned_seconds is not None else None
     )
     interruptions = sorted(focus.interruptions, key=lambda row: row.id)
     return FocusSessionRead(
@@ -350,6 +354,7 @@ def serialize_session(
         closing_note=focus.closing_note,
         elapsed_seconds=elapsed,
         remaining_seconds=remaining,
+        overtime_seconds=overtime,
         interruptions=[
             FocusInterruptionRead.model_validate(item)
             for item in interruptions

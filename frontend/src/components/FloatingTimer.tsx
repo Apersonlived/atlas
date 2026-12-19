@@ -6,6 +6,7 @@ import { useFocus } from '../focus/FocusContext'
 import { useTickingNow } from '../focus/useTickingNow'
 import {
   sessionElapsedSeconds,
+  sessionOvertimeSeconds,
   sessionRemainingSeconds,
 } from '../focus/timer'
 
@@ -27,6 +28,16 @@ export function FloatingTimer() {
     now,
   )
   const remaining = sessionRemainingSeconds(active, elapsed)
+  const overtime = sessionOvertimeSeconds(active, elapsed)
+
+  let timeLabel: string
+  if (remaining === null) {
+    timeLabel = `${formatTimer(elapsed)} elapsed`
+  } else if (remaining > 0) {
+    timeLabel = `${formatTimer(remaining)} left`
+  } else {
+    timeLabel = `+${formatTimer(overtime ?? 0)} extra`
+  }
 
   async function togglePaused() {
     setPending(true)
@@ -59,14 +70,8 @@ export function FloatingTimer() {
             }
             aria-hidden="true"
           />
-          {active.status === 'paused' ? 'Paused' : 'Focusing'}
-          {' · '}
-          <span className="floating-timer__time">{formatTimer(elapsed)}</span>
-          {remaining !== null
-            ? remaining > 0
-              ? ` · ${formatTimer(remaining)} left`
-              : ' · Planned time reached'
-            : ''}
+          {active.status === 'paused' ? 'Paused' : 'Focusing'} ·{' '}
+          <span className="floating-timer__time">{timeLabel}</span>
         </span>
       </div>
       <div className="floating-timer__actions">
@@ -85,6 +90,16 @@ export function FloatingTimer() {
         >
           {pending ? '…' : active.status === 'paused' ? 'Resume' : 'Pause'}
         </button>
+        {window.atlasDesktop ? (
+          <button
+            type="button"
+            className="btn btn--ghost btn--small"
+            onClick={() => window.atlasDesktop?.showOverlay()}
+            aria-label="Show always-on-top focus timer"
+          >
+            Overlay
+          </button>
+        ) : null}
         <Link className="btn btn--ghost btn--small" to="/focus">
           Focus
         </Link>

@@ -88,10 +88,18 @@ describe('FocusPage', () => {
     expect(
       within(panel).getByRole('heading', { name: 'Draft chapter' }),
     ).toBeInTheDocument()
+    expect(within(panel).getByLabelText('Time remaining 25:00')).toHaveTextContent(
+      '25:00',
+    )
     expect(
-      within(panel).getByText('25m planned · 25:00 left'),
+      within(panel).getByText('25m planned · 00:00 elapsed'),
     ).toBeInTheDocument()
-    expect(screen.getByLabelText('Focus timer')).toBeInTheDocument()
+    expect(
+      within(
+        screen.getByRole('complementary', { name: 'Focus timer' }),
+      ).getByText(/25:00 left/),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'Focus timer' })).toBeInTheDocument()
   })
 
   it('pauses, resumes, logs an interruption, and finishes with a summary', async () => {
@@ -146,7 +154,12 @@ describe('FocusPage', () => {
     const timer = await screen.findByRole('complementary', {
       name: 'Focus timer',
     })
-    expect(within(panel).getByText('10:00')).toBeInTheDocument()
+    expect(within(panel).getByLabelText('Time remaining 15:00')).toHaveTextContent(
+      '15:00',
+    )
+    expect(
+      within(panel).getByText('25m planned · 10:00 elapsed'),
+    ).toBeInTheDocument()
     expect(within(timer).getByText(/15:00 left/)).toBeInTheDocument()
 
     await user.click(
@@ -301,7 +314,7 @@ describe('FloatingTimer', () => {
       name: 'Focus timer',
     })
     expect(within(timer).getByText('Fix the hero layout')).toBeInTheDocument()
-    expect(within(timer).getByText(/01:00/)).toBeInTheDocument()
+    expect(within(timer).getByText(/24:00 left/)).toBeInTheDocument()
 
     await user.click(
       screen.getByRole('link', { name: 'Open focus screen' }),
@@ -321,5 +334,69 @@ describe('FloatingTimer', () => {
       await within(timer).findByRole('button', { name: 'Resume focus session' }),
     ).toBeInTheDocument()
     expect(within(timer).getByText(/Paused/)).toBeInTheDocument()
+  })
+})
+
+describe('Overtime focus timer', () => {
+  it('switches from countdown to extra time and logs overtime on finish', async () => {
+    const user = userEvent.setup()
+    const active = makeFocusSession({
+      planned_minutes: 25,
+      elapsed_seconds: 1560,
+      remaining_seconds: 0,
+      overtime_seconds: 60,
+    })
+    const finished = makeFocusSession({
+      ...active,
+      status: 'completed',
+      ended_at: '2026-12-17T09:26:00Z',
+      actual_seconds: 1560,
+      remaining_seconds: 0,
+      overtime_seconds: 60,
+    })
+
+    vi.spyOn(api, 'getActiveFocusSession').mockResolvedValue(active)
+    vi.spyOn(api, 'listTasks').mockResolvedValue([])
+    vi.spyOn(api, 'listFocusSessions').mockResolvedValue([])
+    const finish = vi
+      .spyOn(api, 'finishFocusSession')
+      .mockResolvedValue(finished)
+
+    renderFocus()
+
+    const panel = await screen.findByRole('region', {
+      name: 'Active focus session',
+    })
+    const timer = screen.getByRole('complementary', { name: 'Focus timer' })
+
+    expect(within(panel).getByLabelText('Extra time 01:00')).toHaveTextContent(
+      '+01:00',
+    )
+    expect(
+      within(panel).getByText(
+        '25m planned · planned time reached · 26:00 total',
+      ),
+    ).toBeInTheDocument()
+    expect(within(timer).getByText(/\+01:00 extra/)).toBeInTheDocument()
+
+    await user.click(
+      within(panel).getByRole('button', { name: 'Finish session' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('+1m extra')
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Complete session' }),
+    )
+
+    await waitFor(() => {
+      expect(finish).toHaveBeenCalledWith(1, '')
+    })
+
+    const summary = await screen.findByRole('region', {
+      name: 'Session summary',
+    })
+    expect(within(summary).getByText('Extra time')).toBeInTheDocument()
+    expect(within(summary).getByText('+1m')).toBeInTheDocument()
+    expect(within(summary).getByText('26m')).toBeInTheDocument()
   })
 })

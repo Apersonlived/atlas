@@ -166,6 +166,7 @@ the Today, Projects, Tasks, and Inbox views can load data.
 | Set or reset an account password | `cd backend; .\.venv\Scripts\Activate.ps1; python -m app.cli.password <email>` |
 | Run the frontend | `cd frontend; pnpm dev` |
 | Frontend checks | `cd frontend; pnpm build; pnpm lint; pnpm test` |
+| Run the desktop wrapper | `cd desktop; pnpm install; pnpm start` |
 
 psycopg's async driver cannot use Windows' default Proactor event loop, so the
 backend command selects a selector loop explicitly. Linux deployments use a
@@ -263,14 +264,54 @@ and returns `503` when it is unavailable.
   the server, so refreshing or signing in elsewhere keeps the timer accurate.
 - Interruptions can be logged while a session is active or paused, with a
   category (internal, external, break, other) and an optional note.
+- When a planned duration is set, the timer counts down. At zero the countdown
+  stops and switches to an extra-time counter (`+mm:ss`) while the session
+  stays active until you finish it. Extra time is derived from the saved
+  planned and actual durations, shown in the finish confirmation, session
+  summary, focus history, and desktop overlay.
 - A floating timer stays visible across navigation while a session is open and
-  offers pause/resume plus a link back to Focus.
-- The session summary shows planned versus actual focus time. Overview lists
-  completed focus minutes and focus time by project for the selected period.
+  offers pause/resume, the current countdown or extra time, plus a link back to
+  Focus.
+- The session summary shows planned versus actual focus time and any extra
+  time. Overview lists completed focus minutes and focus time by project for
+  the selected period.
 - The weekly review reports completed/abandoned sessions, planned versus actual
   minutes, interruptions by category, task completion counts, plan and MIT
   counts, reflections written, recurring blockers/distractions normalized across
   at least two reflection days, time by task, and deterministic insights.
+
+## Desktop app and always-on-top timer
+
+The optional Electron wrapper in `desktop/` loads the same-origin ATLAS web app
+in a desktop window and adds a small, frameless, always-on-top focus timer
+window. It is a shell around the web app; accounts, sessions, and data stay on
+the backend.
+
+```powershell
+cd desktop
+pnpm install
+pnpm start
+```
+
+- By default the desktop app opens `https://atlas-u2ib.onrender.com`. To point
+  it at a local frontend, set `ATLAS_URL` before starting, for example
+  `$env:ATLAS_URL = 'http://localhost:5173'; pnpm start` (start the backend and
+  frontend first).
+- Sign in in the main window. The overlay uses the same origin, so it shares
+  the existing HttpOnly session cookie and does not store credentials itself.
+- Closing the main window hides it to the system tray. The tray menu can open
+  ATLAS, show or hide the focus timer, or quit the app. The main window's
+  floating timer also has an **Overlay** button while a session is open.
+- The overlay opens automatically when a focus session starts, stays above
+  other applications, and shows the task title, countdown, or `+` extra time.
+  It can pause/resume, finish after confirmation, open the main app, or be
+  hidden with its close button. Finishing or abandoning the session hides it.
+- The timer state is shared between windows, so pausing or finishing in either
+  window updates both. The same timer UI is also available as a normal route
+  at `/focus-overlay` for browser use.
+- Packaging uses `electron-builder`: `pnpm run pack` writes an unpacked build
+  and `pnpm run dist` writes a portable Windows executable to `desktop/dist/`.
+  Build output and `node_modules` are gitignored.
 
 ## Reflections
 

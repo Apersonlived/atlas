@@ -60,6 +60,7 @@ ATLAS is not a generic task manager or a conversational chatbot. It is a practic
 |---|---|
 | Frontend | React + TypeScript + Vite |
 | Frontend package manager | pnpm (existing `pnpm-lock.yaml`) |
+| Desktop wrapper (optional) | Electron shell loading the same-origin web app |
 | Backend | Python + FastAPI + Pydantic v2 |
 | Database | PostgreSQL |
 | ORM | SQLAlchemy 2.0 |
@@ -131,8 +132,12 @@ atlas/
       services/api.ts
       types/
     ...
+  desktop/                   # optional Electron wrapper and focus overlay
+    main.cjs
+    preload.cjs
+    assets/
   infra/
-    docker-compose.yml       # PostgreSQL only for M1
+    docker-compose.yml       # PostgreSQL only
   data/                      # legacy SQLite, gitignored
 ```
 
@@ -232,6 +237,7 @@ atlas/
   - Store the task link, planned minutes, actual duration, and pauses.
   - Actual duration excludes paused time.
   - Persist at most one active session per account so refresh does not lose it.
+  - Derive remaining and overtime seconds in the API serializer from planned minutes and elapsed focus; no extra schema column is needed.
 - Ideas:
   - Only a title is required.
   - Promotion creates a project and links the idea to it.
@@ -295,6 +301,9 @@ atlas/
   - Redirect unauthenticated users to login; never cache private data across accounts.
 - Focus timer:
   - Provide a small floating timer driven by the server-side active session so navigation does not lose it.
+  - A planned countdown stops at `00:00` and switches to extra time while the session stays open; overtime is shown in the finish step, summary, and history.
+  - The optional Electron wrapper (`desktop/`) loads the same-origin app and hosts `/focus-overlay` in an always-on-top window; both windows sync through the server session and `BroadcastChannel`.
+  - Keep the desktop preload bridge minimal, never expose Node APIs to page content, and never store credentials in the wrapper.
 - Forms:
   - Validate input and show clear messages.
   - Disable submit while a request is pending.

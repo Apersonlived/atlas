@@ -1,4 +1,4 @@
-import { useCallback, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -16,6 +16,7 @@ import {
 } from '../focus/labels'
 import {
   sessionElapsedSeconds,
+  sessionOvertimeSeconds,
   sessionRemainingSeconds,
 } from '../focus/timer'
 import { useTickingNow } from '../focus/useTickingNow'
@@ -227,12 +228,28 @@ function ActiveSessionPanel({
     now,
   )
   const remaining = sessionRemainingSeconds(session, elapsed)
+  const overtime = sessionOvertimeSeconds(session, elapsed)
   const plannedSeconds =
     session.planned_minutes === null ? null : session.planned_minutes * 60
   const progress =
     plannedSeconds === null
       ? null
       : Math.min(100, Math.round((elapsed / plannedSeconds) * 100))
+  const hasPlan = session.planned_minutes !== null
+  const inOvertime = hasPlan && remaining === 0
+  const clockSeconds = hasPlan
+    ? inOvertime
+      ? overtime ?? 0
+      : remaining ?? 0
+    : elapsed
+  const clockDisplay = inOvertime
+    ? `+${formatTimer(clockSeconds)}`
+    : formatTimer(clockSeconds)
+  const clockLabel = inOvertime
+    ? `Extra time ${formatTimer(clockSeconds)}`
+    : hasPlan
+      ? `Time remaining ${formatTimer(clockSeconds)}`
+      : `Elapsed time ${formatTimer(elapsed)}`
 
   async function togglePaused() {
     setActionPending(true)
@@ -306,17 +323,21 @@ function ActiveSessionPanel({
 
       <div className="focus-timer">
         <span
-          className="focus-timer__clock"
-          aria-label={`Elapsed time ${formatTimer(elapsed)}`}
+          className={
+            inOvertime
+              ? 'focus-timer__clock focus-timer__clock--overtime'
+              : 'focus-timer__clock'
+          }
+          aria-label={clockLabel}
         >
-          {formatTimer(elapsed)}
+          {clockDisplay}
         </span>
         <p className="focus-timer__meta">
           {session.planned_minutes === null
-            ? 'Open-ended session'
+            ? 'Open-ended session · no planned limit'
             : remaining !== null && remaining > 0
-              ? `${formatMinutes(session.planned_minutes)} planned · ${formatTimer(remaining)} left`
-              : `${formatMinutes(session.planned_minutes)} planned · planned time reached`}
+              ? `${formatMinutes(session.planned_minutes)} planned · ${formatTimer(elapsed)} elapsed`
+              : `${formatMinutes(session.planned_minutes)} planned · planned time reached · ${formatTimer(elapsed)} total`}
         </p>
         {progress !== null ? (
           <div
@@ -462,9 +483,12 @@ function ActiveSessionPanel({
       >
         <form className="form" onSubmit={handleFinish} noValidate>
           <p className="quiet">
-            Actual focus time: {formatSecondsAsMinutes(elapsed)}
+            Actual focus: {formatSecondsAsMinutes(elapsed)}
             {session.planned_minutes !== null
               ? ` of ${formatMinutes(session.planned_minutes)} planned`
+              : ''}
+            {overtime !== null && overtime > 0
+              ? ` · +${formatSecondsAsMinutes(overtime)} extra`
               : ''}
             {' · '}
             {session.interruptions.length}{' '}
@@ -522,6 +546,9 @@ function ActiveSessionPanel({
 }
 
 function SessionSummary({ session }: { session: FocusSession }) {
+  const actualSeconds = session.actual_seconds ?? 0
+  const overtime = sessionOvertimeSeconds(session, actualSeconds)
+
   return (
     <section
       className="session-summary"
@@ -552,7 +579,17 @@ function SessionSummary({ session }: { session: FocusSession }) {
         </div>
         <div>
           <dt>Actual focus</dt>
-          <dd>{formatSecondsAsMinutes(session.actual_seconds ?? 0)}</dd>
+          <dd>{formatSecondsAsMinutes(actualSeconds)}</dd>
+        </div>
+        <div>
+          <dt>Extra time</dt>
+          <dd>
+            {overtime === null
+              ? '—'
+              : overtime > 0
+                ? `+${formatSecondsAsMinutes(overtime)}`
+                : 'None'}
+          </dd>
         </div>
         <div>
           <dt>Interruptions</dt>
@@ -587,13 +624,21 @@ export function FocusPage() {
 
   const { data, loading, error, reload } = useApiData(load)
   const [lastFinished, setLastFinished] = useState<FocusSession | null>(null)
+  const active = focus.activeSession
+  const activeId = active?.id ?? null
+  const previousActiveId = useRef<number | null>(null)
+
+  useEffect(() => {
+    const previous = previousActiveId.current
+    previousActiveId.current = activeId
+    if (previous !== null && activeId === null) {
+      reload()
+    }
+  }, [activeId, reload])
 
   function handleFinished(session: FocusSession) {
     setLastFinished(session)
-    reload()
   }
-
-  const active = focus.activeSession
 
   return (
     <div className="page">
@@ -669,6 +714,18 @@ export function FocusPage() {
                       : formatMinutes(session.planned_minutes)}
                     {' · '}
                     Actual {formatSecondsAsMinutes(session.actual_seconds ?? 0)}
+                    {session.planned_minutes !== null &&
+                    (sessionOvertimeSeconds(
+                      session,
+                      session.actual_seconds ?? 0,
+                    ) ?? 0) > 0
+                      ? ` (+${formatSecondsAsMinutes(
+                          sessionOvertimeSeconds(
+                            session,
+                            session.actual_seconds ?? 0,
+                          ) ?? 0,
+                        )} extra)`
+                      : ''}
                     {' · '}
                     {session.interruptions.length}{' '}
                     {session.interruptions.length === 1

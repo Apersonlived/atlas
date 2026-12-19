@@ -337,6 +337,54 @@ async def test_deleting_task_keeps_session_history_with_snapshot(
     assert finished.json()["actual_seconds"] == 180
 
 
+async def test_overtime_starts_after_planned_time_and_is_logged_on_finish(
+    user_client: AsyncClient, clock
+) -> None:
+    task_id = await _task(user_client, "Overtime task")
+    started = await user_client.post(
+        "/api/focus-sessions",
+        json={"task_id": task_id, "planned_minutes": 10},
+    )
+    assert started.status_code == 201
+    session_id = started.json()["id"]
+    assert started.json()["overtime_seconds"] == 0
+
+    clock["now"] = BASE_TIME + timedelta(minutes=6)
+    early = await user_client.get(f"/api/focus-sessions/{session_id}")
+    assert early.status_code == 200
+    assert early.json()["elapsed_seconds"] == 360
+    assert early.json()["remaining_seconds"] == 240
+    assert early.json()["overtime_seconds"] == 0
+
+    # The countdown stops at zero; elapsed focus keeps accumulating as overtime.
+    clock["now"] = BASE_TIME + timedelta(minutes=13, seconds=5)
+    over = await user_client.get("/api/focus-sessions/active")
+    assert over.status_code == 200
+    body = over.json()
+    assert body["status"] == "active"
+    assert body["elapsed_seconds"] == 785
+    assert body["remaining_seconds"] == 0
+    assert body["overtime_seconds"] == 185
+
+    clock["now"] = BASE_TIME + timedelta(minutes=13, seconds=30)
+    finished = await user_client.post(
+        f"/api/focus-sessions/{session_id}/finish"
+    )
+    assert finished.status_code == 200
+    summary = finished.json()
+    assert summary["status"] == "completed"
+    assert summary["actual_seconds"] == 810
+    assert summary["remaining_seconds"] == 0
+    assert summary["overtime_seconds"] == 210
+
+    open_ended = await user_client.post(
+        "/api/focus-sessions", json={"task_id": task_id}
+    )
+    assert open_ended.status_code == 201
+    assert open_ended.json()["remaining_seconds"] is None
+    assert open_ended.json()["overtime_seconds"] is None
+
+
 async def test_overview_reports_focus_minutes_and_project_bars(
     user_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

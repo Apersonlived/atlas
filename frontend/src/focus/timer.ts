@@ -23,3 +23,13 @@ export function sessionRemainingSeconds(
   }
   return Math.max(0, session.planned_minutes * 60 - elapsedSeconds)
 }
+
+export function sessionOvertimeSeconds(
+  session: FocusSession,
+  elapsedSeconds: number,
+): number | null {
+  if (session.planned_minutes === null) {
+    return null
+  }
+  return Math.max(0, elapsedSeconds - session.planned_minutes * 60)
+}

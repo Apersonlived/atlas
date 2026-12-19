@@ -73,6 +73,7 @@ class FocusSessionRead(BaseModel):
     closing_note: str | None
     elapsed_seconds: int
     remaining_seconds: int | None
+    overtime_seconds: int | None
     interruptions: list[FocusInterruptionRead]
     created_at: datetime
     updated_at: datetime

@@ -20,5 +20,7 @@ export default defineConfig({
     setupFiles: './src/test/setup.ts',
     restoreMocks: true,
     clearMocks: true,
+    // Keep parallel jsdom environments from starving each other on Windows.
+    maxWorkers: 4,
   },
 })

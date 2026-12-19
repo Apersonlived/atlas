@@ -1,0 +1,37 @@
+{
+  "name": "atlas-desktop",
+  "productName": "ATLAS",
+  "version": "0.1.0",
+  "author": "ATLAS",
+  "private": true,
+  "description": "Desktop wrapper for ATLAS with an always-on-top focus timer overlay.",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "app.atlas.focus",
+    "productName": "ATLAS",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "assets/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "artifactName": "ATLAS-${version}-portable.${ext}"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

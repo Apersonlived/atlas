@@ -1,8 +1,10 @@
 import { Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { RequireAuth } from './components/RequireAuth'
+import { FocusProvider } from './focus/FocusProvider'
 import { AccountPage } from './pages/AccountPage'
 import { CalendarPage } from './pages/CalendarPage'
+import { FocusOverlayPage } from './pages/FocusOverlayPage'
 import { FocusPage } from './pages/FocusPage'
 import { InboxPage } from './pages/InboxPage'
 import { LoginPage } from './pages/LoginPage'
@@ -23,6 +25,14 @@ function App() {
       <Route path="login" element={<LoginPage />} />
       <Route path="register" element={<RegisterPage />} />
       <Route element={<RequireAuth />}>
+        <Route
+          path="focus-overlay"
+          element={
+            <FocusProvider>
+              <FocusOverlayPage />
+            </FocusProvider>
+          }
+        />
         <Route element={<AppShell />}>
           <Route index element={<TodayPage />} />
           <Route path="overview" element={<OverviewPage />} />

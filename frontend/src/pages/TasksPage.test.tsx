@@ -107,6 +107,61 @@ describe('TasksPage', () => {
     expect(screen.getByText('Read a chapter')).toBeInTheDocument()
   })
 
+  it('expands task actions and opens the edit form', async () => {
+    const user = userEvent.setup()
+    installFetch(
+      [
+        makeTask({
+          id: 9,
+          title: 'Edit me',
+          description: 'Original details',
+        }),
+      ],
+      [],
+    )
+
+    render(
+      <MemoryRouter>
+        <TasksPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Edit me')).toBeInTheDocument()
+    const toggle = screen.getByRole('button', {
+      name: 'Actions for Edit me',
+    })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(toggle)
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const actions = screen.getByRole('group', {
+      name: 'Actions for Edit me',
+    })
+    expect(
+      within(actions).getByRole('button', { name: 'Edit task' }),
+    ).toBeVisible()
+    expect(
+      within(actions).getByRole('button', { name: 'Add subtask' }),
+    ).toBeVisible()
+    expect(
+      within(actions).getByRole('button', { name: 'Delete task' }),
+    ).toBeVisible()
+
+    await user.click(
+      within(actions).getByRole('button', { name: 'Edit task' }),
+    )
+
+    const dialog = await screen.findByRole('dialog', { name: 'Edit task' })
+    expect(within(dialog).getByLabelText('Title')).toHaveValue('Edit me')
+    expect(within(dialog).getByLabelText('Description')).toHaveValue(
+      'Original details',
+    )
+    expect(
+      screen.queryByRole('group', { name: 'Actions for Edit me' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('marks a task complete and reloads the list', async () => {
     const user = userEvent.setup()
     const fetchMock = installFetch([
